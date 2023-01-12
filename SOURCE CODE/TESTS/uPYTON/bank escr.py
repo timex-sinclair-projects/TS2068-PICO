@@ -2,7 +2,7 @@ import gc, utime, random
 
 from rp2 import PIO, StateMachine, asm_pio
 from machine import Pin
-
+# testing
 # Wiring:
 #     /EXROM:  GPIO0 
 #     /RDROM:  GPIO1 
@@ -12,15 +12,14 @@ from machine import Pin
 #     /U10_OE: GPIO26
 
 @asm_pio(
-    set_init=(PIO.OUT_HIGH,) * 3,  # we define 3 consecutive set pins, starting from GPIO19: this corresponds to A14_B, /U10_E and /BE_L respectively
-    sideset_init=PIO.OUT_HIGH,     # we also define a sideset, which later will be defined as GPIO26, which corresponds to /U10_OE
-    in_shiftdir=PIO.SHIFT_LEFT,    # we shift the bits to the left, so first is the MSB
-    )                              # not defined here are two input pins, GPIO0 and 1. Read below to see how they work
+    set_init=(PIO.OUT_HIGH,) * 3,      # we define 3 consecutive set pins, starting from GPIO19: this corresponds to A14_B, /U10_E and /BE_L respectively
+    sideset_init=PIO.OUT_HIGH,         # we also define a sideset, which later will be defined as GPIO26, which corresponds to /U10_OE
+    in_shiftdir=PIO.SHIFT_LEFT,        # we shift the bits to the left, so first is the MSB
+    )                                  # not defined here are two input pins, GPIO0 and 1. Read below to see how they work
 def bypass():
     wrap_target()                      # this tells the ASM PIO to loop here when a wrap() macro is found. wrap() and wrap_target() don´t count in the 32 instructions limit
-    wait (1, gpio, 13)   .side(1)      # we wait for /MREQ to go high. Notice /U10_OE (side pin) is set to 1.
-    set(pins, 7)         .side(1)      # and set all A14=0, /U10_E and /BE_L to 1
-    wait (0, gpio, 13)   .side(1)      # now wait for /MREQ to go low 
+    set(pins, 7)         .side(1)      # and set all A14=0, /U10_E and /BE_L to 1. Also /U10_OE (side pin) is set to 1.
+    wait (0, gpio, 13)   .side(1)      # now wait for /MREQ to go low . Side pin is still 1
     nop()                .side(1) [7]  # and wait for the data to stabilize on the buses
 #     jmp (pin, "low")     .side(1)
 #     set(pins, 5)         .side(0)    # uncomment these lines if you want to switch a cartridge in. If uncommented, cartridge swapping will prevent
@@ -38,11 +37,12 @@ def bypass():
     set(pins, 0)         .side(0)      # if we couldn't jump, means X=0 so its value before was 01. So this is a HOME ROM access. We now set all control bits to 0
     label("esperar")                   # and reached the end of the routine
     wait (1, gpio, 13)   .side(0)      # we wait for /MREQ to go high again, but still with /U10_OE low
+    nop()                .side(1)      # now put side pin = /U10_OE high
     jmp("fin")                         # and jump to "fin" to loop againt and start all over
     label("nada")                      # we got here because no ROM access was detected. 
     wait (1, gpio, 13)   .side(1)      # so we wait for /MREQ to go high, but this time with /U10_OE still up
     label("fin")
-    wrap()                             # and that´s it!
+    wrap()                             # now loop to wait for the beginning of a /MREQ cycle. And that´s it!
     
 @asm_pio(
     sideset_init=(PIO.OUT_HIGH),       # the following two routines are explained in "prueba_escr.py" comments
