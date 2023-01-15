@@ -1,0 +1,277 @@
+================================================================================================================
+
+			TS2068 - MASS STORAGE COMMANDS
+			-------------------------------
+
+AUTHOR: Gustavo Pane
+Date: 10/01/2023
+Vers: 2.0 Beta - For the TS-PICO Project
+
+================================================================================================================
+
+LOAD "TAP:GAMES.TAP"		Load or Create .TAP File FILENAME (20 CHARS MAX.)              
+
+This command is used to select a digital tape image file in .TAP format located on the SD.
+
+The file is read the first time from the root directory defined in the CONFIG.TXT file or
+otherwise the current directory defined by the commands "TAP:CD ","TAP:CD\" and LOAD "TAP:CD.."
+
+Note that if the file is not found to open, the command will create one with the indicated name, 
+allowing write operations. 
+
+It is important that the file extension is .TAP, otherwise it will generate the error 
+REPORT F - INVALID FILE NAME.
+
+If the command is successful and the file exists the results is OK, otherwise
+an error occurs REPORT F - INVALID FILE NAME.
+
+================================================================================================================
+
+LOAD "TAP:UTILS.DIR"	Open a Directory
+
+Open a directory to move into or delete it.
+
+Once open, you can use the CD commands to move in the directory tree
+
+If the command is successful and the file exists the results is OK, otherwise
+an error occurs REPORT F - INVALID FILE NAME.
+
+================================================================================================================
+
+LOAD "TAP:CD GAMES.DIR"		Change SD Directory from current to the GAMES.DIR Folder                                              
+
+This command is used to change the current directory.
+
+If the directory you want to change to exists, the command is executed correctly, 
+otherwise the system will report the error REPORT F - INVALID FILE NAME, indicating that 
+the Directory Name is invalid.
+
+The error can also be received if .DIR is not specified as the name termination.
+
+================================================================================================================
+								     
+LOAD "TAP:CD\"			Change SD Directory to the ROOT (As defined at the SD CONFIG.TXT FILE)
+
+This command is used to change the current directory to the root directory defined in the CONFIG.TXT file.
+via the entry "ROOTDIR=\" ; Definition of the Root Directory.
+
+================================================================================================================
+
+LOAD "TAP:CD.."			Change to the Upper Directory ( Move 1 Level UP) 
+
+This command is used to change the current directory up one level in the directory tree.
+
+The command is executed returning an OK, if it is possible to make the change, taking into account that
+to perform this task, no open files must be found in the current directory or must not be
+positioned in the root directory of the SD defined in the configuration file CONFIG.TXT
+If the command fails, an error REPORT R - TAPE LOADING ERROR is returned.
+
+================================================================================================================
+
+SAVE "TAP:TAPP"			Logical Write Protect of the current .TAP File (Default mode af
+
+This command protects against any changes to the .TAP tape image file.
+
+The command is executed successfully if a file was previously selected
+with the command LOAD "TAP:<FILENAME>.TAP" otherwise an error is returned
+REPORT R - TAPE LOADING ERROR
+
+================================================================================================================
+
+SAVE "TAP:TAPU"			Logical Write Enable  of the current .TAP File                 
+
+This command allows you to modify .TAP files.
+Allowing the SAVE function to change the values of the .TAP file from the current position.
+
+================================================================================================================
+
+SAVE "TAP:TAPDIR"		Print .TAP Block Info                                          
+
+Display information on all blocks of the file from the beginning.
+
+================================================================================================================
+
+SAVE "TAP:SDDIR"		Print SD Directory                                             
+
+Display information on all files and directories in the current directory.
+
+File Status: O OPEN
+	     P PROTECTED
+	     W WRITE ENABLE
+	       CLOSE (No Indication)
+
+Example:
+
+Directory: CURRENT_DIRECTORY
+
+Disk: SD-MEMORY
+Dir of:\TIMEX\SOFTWARE\TAP
+--------------------------------
+FILENAME                 SIZE FS
+--------------------------------
+TIMEX_2048.DIR                 D
+UTILS                          D
+AUTO.TAP               42.926 OP   
+ART.TAP                23.589 
+Basic_64.tap           50.280 
+Chess.tap              17.295 
+Crazy_Bugs.tap          8.419 
+Demo.tap               49.112 
+
+Total:  2 Directories 
+        6 Files
+        Total Bytes   191.621
+
+================================================================================================================
+
+SAVE "TAP:PATH"			Print SD Current Path                                          
+       
+Print the name of the SD Memory and the Current directory.											     
+
+Disk: SD-MEMORY
+Dir of: \TIMEX\SOFTWARE\TAP
+
+================================================================================================================
+
+SAVE "TAP:STATUS"		Print Status of the Current TAP File                           
+
+File: AUTO.TAP			<----	Directory Filename
+Blks: 4				<----	Total Blocks in File (Header Blocks + Data Block)
+HDRs: 2				<----	Total Header Blocks
+Data: 2				<----	Total Data Blocks
+
+PLd: 2 AUTO.SCR   C 16384,6912  <----	File Pointer to Load  [id] [filename] [type] [LOC],[LEN]
+
+[id]		= Block Index on .TAP file
+[filename]	= Tape Header Filename
+[type]		= A=BASIC AUTOSTART / B=BASIC / C=CODE / D=NUMERIC ARRAY / S=ALPHANUM ARRAY
+[PMR1],[PMR2]	= for A[STARTING LINE] for C[LOCATION],[LENGTH] for S o D [VARNAME],[LENGTH]
+
+================================================================================================================
+
+SAVE "TAP:CLOSE"		Close Current .TAP File or .DIR Directory                                         
+
+Close the current File or Directory.
+
+If closing the file fails, it returns the Error Report Q - Parameter error
+
+================================================================================================================
+
+SAVE "TAP:DELETE"		Delete Current TAP File  or .DIR Directory                                       
+
+Delete the current File or directory.
+
+To delete a directory, it must not contain files or subdirectories. 
+
+If deleting the file/directory fails, it returns the Error Report Q - Parameter error
+
+================================================================================================================
+
+SAVE "TAP:REWIND"		Rewind TAP Pointer                                             
+
+Moves the read/write pointer of the .TAP file to the beginning of the file.
+
+If the positioning of the pointer fails, it returns the Error Report Q - Parameter error
+
+================================================================================================================
+
+SAVE "TAP:NEXTP"		Move TAP pointer to next Program Header                        
+
+Moves the read/write pointer of the .TAP file to the next header block.
+
+If the positioning of the pointer fails, it returns the Error Report Q - Parameter error
+
+================================================================================================================
+
+SAVE "TAP:NEXTB			Move TAP pointer to next Block                                 
+
+Moves the read/write pointer of the .TAP file to the next header block or data block.
+
+If the positioning of the pointer fails, it returns the Error Report Q - Parameter error
+
+================================================================================================================
+
+SAVE "TAP:APPEND"		Move TAP Pointer to the End of file                            
+
+Moves the read/write pointer of the .TAP file to the end of the last block of the .TAP file.
+
+If the positioning of the pointer fails, it returns the Error Report Q - Parameter error
+
+================================================================================================================
+
+SAVE "TAP:TAPE"			Force to use Standart Tape Storage                             
+
+Use this command to route the input and output of the SAVE/LOAD commands to the standard output
+Ear/Mic of the TS-2068
+
+Returns OK
+================================================================================================================
+
+SAVE "TAP:SDCARD"		Force to use SD Storage                                        
+
+Use this command to route the input and output of the SAVE/LOAD commands to the TS-PICO interface.
+connected to TS-2068 and use SD as a Mass Storage.
+
+Returns OK
+================================================================================================================
+
+SAVE "TAP:STOP"			Force to Stop (Unmount) and Close the current file (if open) on the SD Storage                        
+
+If an error occurred, it returns Report R - Tape loading error
+
+================================================================================================================
+
+SAVE "TAP:MENU"			Display GUI Menu
+
+Shows an interactive menu to navigate and choose the file used by default
+as well as see in detail all the information of the .TAP files that are in the
+directory.
+
+One file is presented per page, it can be navigated with the following keys:
+
+B = BACK (CHOOSE PREVIOUS FILE INSIDE THE CURRENT DIRECTORY)
+F = FORWARD (CHOOSE NEXT FILE  INSIDE THE CURRENT DIRECTORY)
+C = CHANGE DIRECTORY (CHOOSING A .DIR)
+D = DELETE SELECTED FILE
+M = MOVE FILE (ENTER to SELECT the Source File, THEN SEARCH FOR DESTINATION DIRECTORY AND PRESS ENTER ON THE NAME OF THE DIRECTORY .DIR)
+E = ENTER (Enter Selection)
+x = EXIT (Exit From GUI)
+
+================================================================================================================
+
+SAVE "TAP:MENUOx"		Send GUI Menu Keyboard (x ASCII Letter to CMD Send)            
+
+This command sends from Basic, the letters that are used in the command SAVE "TAP:MENU"
+
+If the command is accepted, it returns OK.
+
+IF not a recognized letter [B,F,C,D,M,E,X], return Report Q - Parameter error
+
+================================================================================================================
+
+SAVE "TAP:MENUX"		Exit from GUI Menu (Internal Use)                              
+
+Ends the GUI session.
+
+If the command is accepted, it returns OK.
+
+IF not a recognized letter, return Report Q - Parameter error
+
+================================================================================================================
+
+TS-2068 REGULAR MASS STORAGE COMMANDS
+-------------------------------------
+
+The following native TS2068 commands are used without modifications, please check the 
+user manual for the correct use.
+
+LOAD "FILENAME"			LOAD "FILENAME"		Load Program from Storage Media
+
+SAVE "FILENAME"			SAVE "FILENAME"		Save Program from Storage Media
+
+VERIFY "FILENAME"		SAVE "FILENAME"		Verify Program from Storage Media
+
+MERGE "FILENAME"		SAVE "FILENAME"		Merge Program from Storage Media
+
+
+				END OF DOC
