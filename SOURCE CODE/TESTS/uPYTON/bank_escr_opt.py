@@ -68,8 +68,8 @@ def BE_A14_both_D():
     set_init=PIO.OUT_HIGH, 
     )
 def MREQ():
-    wrap_target()
-    set(pins, 1)
+    wrap_target()       # this machine only emulates the behavior of /MREQ line, going up and down at the frequency specified at startup 
+    set(pins, 1)        # by default, 3 Mhz.
     set(pins, 0)
     wrap()
 
