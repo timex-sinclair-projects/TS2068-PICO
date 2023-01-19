@@ -9,3 +9,5 @@
 - `escritura.py`  same as before, without the speed optimizations.
 
 - `bank_escr.py`  implements the switching routines for cartridge and ROMs, in addition to the routines to LOAD a .TAP. **NOTE**: Most likely this routine will suffer changes for optimizations. It will probably include some rewiring of the board, due to different assignment of /BE, A14, etc.
+
+- `bank_escr_opt.py` This is the new version, with optimized timing of control signals A14_B, /BE_L, /U10_E, and /U10_OE. Notice the wiring change to the board for this to work: /U10_E and /BE_L must trade places, as A14_B and /BE_L must be adjacents now. Also, as mentioned before, HOME ROM must be in the SECOND 16K block of the page in the SRAM/FLASH, and EXROM must be on the FIRST 16K, as opposite as now. The rest of the routine is commented out, as it doesn't play any role in the control signals switching.
