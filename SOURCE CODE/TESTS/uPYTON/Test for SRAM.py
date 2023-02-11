@@ -3,9 +3,9 @@
 # =======
 # INPUT:
 # /EXR    -> GPIO0
-# /ROSCS  -> GPIO1   WARNING!!!! THIS NEEDS TO BE CHANGED!!!
+# /ROSCS  -> GPIO1   WARNING!!!! THIS NEEDS TO BE CHANGED ON THE PRODUCTION BOARD!!!
 # /MREQ   -> GPIO13
-# /RDROM  -> GPIO22  WARNING!!!! THIS NEEDS TO BE CHANGED!!!
+# /RDROM  -> GPIO22  WARNING!!!! THIS NEEDS TO BE CHANGED ON THE PRODUCTION BOARD!!!
 
 # OUTPUT
 # A16     -> GPIO16
@@ -43,7 +43,7 @@ def prueba3():
     mov(x, osr)                         # ...and move it to the X scratch register. This updates the OUTPUT bits immediately
     out(pins, 3)                        # we preload the OUTPUT bits with the first three, corresponding to HOME ROM
     wait (0, gpio, 13)                  # wait for MREQ to go low....
-    nop()                      [2]      # ... and wait for the bus to stabilize. Should be adjusted when in production
+    nop()                      [2]      # ... and wait for the bus to stabilize. Should be adjusted (removed?) when in production
     in_(pins, 2)                        # ... and read the status of both /EXR and /ROSCS
     mov(y, isr)                         # To do so, move it to the Y scratch register. Notice the possible combinations are 01, 10 and 11. 
     jmp(y_dec, "sigue")                 # 00 is not allowed (/EXR=/ROSCS=0) First, we decrement by one and jump forward
@@ -69,7 +69,7 @@ def prueba3():
 TEST = StateMachine(0, prueba3, freq=125_000_000, in_base=Pin(0, Pin.IN), out_base=Pin(16, Pin.OUT),
                     sideset_base=Pin(20, Pin.OUT), jmp_pin=Pin(22))
 
-MREQ = StateMachine(1, mreq, freq=1_800_000, set_base=Pin(13, Pin.OUT))
+MREQ = StateMachine(1, mreq, freq=1_800_000, set_base=Pin(13, Pin.OUT))   # clocked at 1.80Mhz = aprox 600ns/cycle
 
 TEST.active(1)
 MREQ.active(1)
