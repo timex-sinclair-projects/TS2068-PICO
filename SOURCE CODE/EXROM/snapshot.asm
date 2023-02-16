@@ -112,7 +112,7 @@ aca2:	djnz aca2
 	pop	bc
 	pop	af
 	ei
-	ret
+	jp	$006e       ; back to the HOME ROM
 
 esc2:	ld	a,b         ; this routine saves the content of BC to the R-Pico
 	call	esc1
