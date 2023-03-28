@@ -15,3 +15,9 @@
 - `banksw.py` Uploaded 01/24/23. This routine interactively updates values for ROM (0-7) and DCK (8 - 10 - 12 - 14) images, from user input, and switches the control line on TS-Pico accordingly. The video "banskw.mp4" shows routine in action. This is the routine most likely to be the definitive. All other routines are kept as a timeline of evolution.
 
 - `Test for SRAM.py` Uploaded 02/11/23. Same as the previous routine, but this version is intended to try ROM switching for the SRAM schema. Mainly to check timings and general behavior. 
+
+- `2SMs V2.py` Uploaded 03/28/23. This routine sends and receives using the same SM. Example taken from https://github.com/keyvin/docnotes/blob/master/z80/Python/z80io.py. Notice some changes are needed to hardwar: 
+      . GPIO10 (previously /+R_L) is now A0_L, to accomodate a 9th bit separating data (port 14 -> A0=0) and control (port 15 -> A0=1) channels, and allowing           reading all 9 bits at the same time
+      . /M1 line is taken to pin 1 of U1 (7LS04) and its complement is available on pin 2
+      . This signal, ~/M1, is now fed to U5 pin 3 (previously /WR). This equation now is ~(~/M1 OR /IORQ OR +X), and is connected to pin 9 of U7, and its low           level output (U7 pin 11) is connected to the Pico on GPIO14, and now serves as a sort of /PICOSEL
+      
