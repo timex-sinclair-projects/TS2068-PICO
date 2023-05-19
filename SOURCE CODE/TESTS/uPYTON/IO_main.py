@@ -214,16 +214,14 @@ def PROCESS_CMD(MQ, pre, msg, files):
     cmd = bytearray(100)
     lista_cmd = ['TPI:CDIR', 'TPI:MOUNT']
     msg_err = "81 - Command not supported"
-    f_name = []
+    
+    load_cmd = pre[1]
+    f_mnt = []
     msg_mnt = []
     
     r1 = range(10)
     pre1 = bytearray(10)
     
-#     esc(1)
-#     for i in r1:
-#         pre1[i] = MQ.get()
-        
     long = pre[7] + 256*pre[8] + 3
     rl = range(long)
     
@@ -233,54 +231,60 @@ def PROCESS_CMD(MQ, pre, msg, files):
         cmd[l] = MQ.get()
         
     cmd = cmd[:long]
-    cmd_exec = cmd[3:].decode().upper().strip()
+    cmd_exec = cmd[3:].decode()
 #     print(pre, cmd, cmd_exec)
-#     print(files)
     
-    if cmd_exec == "TPI:DIR":
-    
-        esc(64)
-        esc(129)
-        esc(1)
-        for m in msg:
-            esc(m)
-        esc(0)
+    if load_cmd:
         
-    elif cmd_exec == "TPI:MOUNT":
-        f_name = files[pre[3]]
-        msg_mnt = "Mounting file: " + f_name
-        esc(64)
-        esc(129)
-        esc(1)
-        for m in msg_mnt:
-            esc(m)
-        esc(0)
+        if cmd_exec.upper() == "TPI:DIR":
+
+            esc(64)
+            esc(129)
+            esc(1)
+            for m in msg:
+                esc(m)
+            esc(0)
+            
+        else:
+            
+            f_mnt = cmd_exec[4:]
+            msg_mnt = "Mounting file: " + f_mnt
+            esc(64)
+            esc(129)
+            esc(1)
+            for m in msg_mnt:
+                esc(m)
+            esc(0)
+
+#             esc(64)
+#             esc(1)
         
-    elif cmd_exec in lista_cmd:
-        esc(64)
-        esc(129)
-        esc(0)
-        for m in cmd_exec:
-            esc(m)
-        esc(0)
+    else:
         
-    else:    
-        esc(64)
-        esc(129)
-        esc(5)
-        for m in msg_err:
-            esc(m)
-        esc(0)
+        if cmd_exec.upper() in lista_cmd:
+            esc(64)
+            esc(129)
+            esc(0)
+            for m in cmd_exec:
+                esc(m)
+            esc(0)
+            
+        else:    
+            esc(64)
+            esc(129)
+            esc(5)
+            for m in msg_err:
+                esc(m)
+            esc(0)
         
     MQ.get()
-    
     
     while(MQ.tx_fifo() != 0):
         pass
     
     print(MQ.tx_fifo(), MQ.rx_fifo())
     
-    return f_name
+    return f_mnt
 
 
 @micropython.native
@@ -297,7 +301,7 @@ def PERFORM_IO():
 
     os.chdir("TAP")
     arr = []
-    file_mnt = []
+    f_mnt = []
     
     while True:
         
@@ -311,7 +315,7 @@ def PERFORM_IO():
         i = 0
         for archs in os.ilistdir():
             if archs[1] == 32768:
-                nom = "[" + "%02d" % i + "] " + "%-22s" % archs[0]
+                nom = "%-22s" % archs[0]
                 nom = nom[:22]
                 lista += nom + "%10s" % (str(archs[3]) + ' b')
                 files.append(archs[0])
@@ -331,12 +335,12 @@ def PERFORM_IO():
             LOAD_HS(MQ, pre, arr)
         elif pre[0] == 66:
             print("COMMAND")
-            file_mnt = PROCESS_CMD(MQ, pre, lista, files)
-            if file_mnt:
-                archivo = open(file_mnt)
+            f_mnt = PROCESS_CMD(MQ, pre, lista, files)
+            if f_mnt:
+                archivo = open(f_mnt)
                 arr = bytearray(archivo.read())
                 arr = bloques(arr)
-                print("File " + file_mnt + "mounted correctly")
+                print("File " + f_mnt + " mounted correctly")
 
         else:
             print("Unrecognized command", pre[0], pre[1])
@@ -356,6 +360,12 @@ BANK = StateMachine(5, sel_bank, freq=75_000_000, jmp_pin=Pin(22), out_base=Pin(
 BANK.active(1)
 
 input("Press any key to start ROM/DCK switching")
+
+# archivo = open("TAP/Basic 64.tap")
+# arr = bytearray(archivo.read())
+# arr = bloques(arr)
+# for ar in arr:
+#     print(len(ar))
 
 BANK.put(163)          # This value is for page 0 ROM (LSB=0000) , page 10 DCK (MSB=1010). Change as desired to select ROM/DCK image from Flash
 
