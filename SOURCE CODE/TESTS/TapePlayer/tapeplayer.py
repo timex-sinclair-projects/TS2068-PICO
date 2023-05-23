@@ -1,5 +1,6 @@
 # pyright: reportUndefinedVariable=false
 
+import time
 from rp2 import PIO, StateMachine, asm_pio
 from machine import Pin
 from micropython import const
@@ -18,6 +19,33 @@ SYNC1PULSE      = const(667  - PIOEXTRACLK)
 SYNC2PULSE      = const(735  - PIOEXTRACLK)
 ZEROPULSE       = const(855  - PIOEXTRACLK)
 ONEPULSE        = const(1710 - PIOEXTRACLK)
+
+# see http://k1.spdns.de/Develop/Projects/zasm/Info/TZX%20format.html
+STANDARDSPEEDDATABLOCK      =   const(0x10)
+TURBOSPEEDDATABLOCK         =   const(0x11)
+PURETONE                    =   const(0x12)
+PULSESEQUENCE               =   const(0x13)
+PUREDATABLOCK               =   const(0x14)
+DIRECTRECORDINGBLOCK        =   const(0x15)
+CSWRECORDINGBLOCK           =   const(0x18)
+GENERALIZEDDATABLOCK        =   const(0x19)
+PAUSEORSTOPTHETAPECOMMAND   =   const(0x20)
+GROUPSTART                  =   const(0x21)
+GROUPEND                    =   const(0x22)
+JUMPTOBLOCK                 =   const(0x23)
+LOOPSTART                   =   const(0x24)
+LOOPEND                     =   const(0x25)
+CALLSEQUENCE                =   const(0x26)
+RETURNFROMSEQUENCE          =   const(0x27)
+SELECTBLOCK                 =   const(0x28)
+STOPTHETAPEIFIN48KMODE      =   const(0x2A)
+SETSIGNALLEVEL              =   const(0x2B)
+TEXTDESCRIPTION             =   const(0x30)
+MESSAGEBLOCK                =   const(0x31)
+ARCHIVEINFO                 =   const(0x32)
+HARDWARETYPE                =   const(0x33)
+CUSTOMINFOBLOCK             =   const(0x35)
+GLUEBLOCK                   =   const(0x5A)
 
 PIO(0).remove_program()
 PIO(1).remove_program()
@@ -70,28 +98,101 @@ def playblock(filebytes: bytearray, blockstart: int, blocklen: int):
     playdata(filebytes, range(blockstart, blockstart+blocklen))
 
 def playtap(filebytes: bytearray, filelen: int):
-    filepos = 0
     blockcnt = 0
+    filepos = 0
     while filepos < filelen:
         blockcnt += 1
-        blocklen = filebytes[filepos] + (256*filebytes[filepos+1])
+        blocklen = getlength_16bit(filebytes, filepos)
         blockstart = filepos + 2
         filepos += blocklen + 2
 
         playblock(filebytes, blockstart, blocklen)
-        print(f'Finished TAP block #{blockcnt}')
+        print(f"Finished block #{blockcnt}")
+
+def getlength_32bit(filebytes, filepos):
+    return filebytes[filepos] + (0x100*filebytes[filepos+1]) + (0x10000*filebytes[filepos+2]) + (0x1000000*filebytes[filepos+3])
+
+def getlength_16bit(filebytes, filepos):
+    return filebytes[filepos] + (0x100*filebytes[filepos+1])
+
+def playtzx(filebytes: bytearray, filelen: int):
+    signature = filebytes[0:7].decode("ASCII")
+    eofmarker = filebytes[7]
+    version = f"{filebytes[8]}.{filebytes[9]}"
+
+    if signature != "ZXTape!":
+        print("File is not a TZX file")
+        return False
+
+    print(f"TZX version: {version}")
+
+    blockcnt = 0
+    filepos = 10
+    while filepos < filelen:
+        blocktype = filebytes[filepos]
+        filepos += 1
+        if blocktype == eofmarker:
+            return True
+        elif blocktype == STANDARDSPEEDDATABLOCK:
+            pausemillis = getlength_16bit(filebytes, filepos)
+            filepos += 2
+            blockcnt += 1
+            blocklen = getlength_16bit(filebytes, filepos)
+            playblock(filebytes, filepos+2, blocklen)
+            print(f"Finished block #{blockcnt}")
+            filepos += blocklen + 2
+        elif blocktype == PAUSEORSTOPTHETAPECOMMAND:
+            pausemillis = getlength_16bit(filebytes, filepos)
+            if pausemillis == 0:
+                print("Paused...")
+                input("Press enter to continue")
+            else:
+                time.sleep(pausemillis/1000)
+            filepos += 2
+        elif blocktype == TEXTDESCRIPTION:
+            textlen = filebytes[filepos]
+            filepos += textlen + 1
+        elif blocktype == MESSAGEBLOCK:
+            messageseconds = filebytes[filepos]
+            filepos += 1
+            textlen = filebytes[filepos]
+            message = filebytes[filepos+1:filepos+1+textlen].decode("ASCII")
+            print(message)
+            if messageseconds == 0:
+                input("Press enter to continue")
+            else:
+                time.sleep(messageseconds)
+            filepos += textlen + 1
+        elif blocktype == ARCHIVEINFO:
+            blocklen = getlength_16bit(filebytes, filepos)
+            filepos += blocklen + 2
+        elif blocktype == HARDWARETYPE:
+            blocklen = filebytes[filepos]
+            filepos += blocklen*3 + 1
+        elif blocktype == CUSTOMINFOBLOCK:
+            filepos += 16
+            blocklen = getlength_32bit(filebytes, filepos)
+            filepos += blocklen + 4
+        elif blocktype == GLUEBLOCK:
+            filepos += 9
+        else:
+            print(f"Unsupported block type {hex(blocktype)}")
+            return False
+    return True
 
 def playfile(filename: str):
     with open(filename, "rb") as file:
         filebytes = bytearray(file.read())
     filelen = len(filebytes)
 
+    print(f"Playing {filename}")
     filename = filename.lower()
     if filename.endswith(".tap"):
         playtap(filebytes, filelen)
+    elif filename.endswith(".tzx"):
+        playtzx(filebytes, filelen)
     else:
-        print("File not supported")
-        return
+        print("File type not supported")
 
     PLAYER.put(ZEROPULSE)
 
