@@ -63,31 +63,35 @@ def playdata(filebytes: bytearray, datarange: range):
             PLAYER.put(pulse)
             data <<= 1
 
-def playblock(filebytes: bytearray, blockcnt: int, blockpos: int):
-    blockcnt += 1
-    blocklen = filebytes[blockpos] + (256*filebytes[blockpos+1]) + 2
-    blocktype = filebytes[blockpos + 2]
-
-    blockstart = blockpos + 2
-    blockend = blockpos + blocklen
-
+def playblock(filebytes: bytearray, blockstart: int, blocklen: int):
+    blocktype = filebytes[blockstart]
     playleader(blocktype)
     playsync()
-    playdata(filebytes, range(blockstart, blockend))
+    playdata(filebytes, range(blockstart, blockstart+blocklen))
 
-    print(f'Finished block #{blockcnt}')
+def playtap(filebytes: bytearray, filelen: int):
+    filepos = 0
+    blockcnt = 0
+    while filepos < filelen:
+        blockcnt += 1
+        blocklen = filebytes[filepos] + (256*filebytes[filepos+1])
+        blockstart = filepos + 2
+        filepos += blocklen + 2
 
-    return (blockcnt, blockend)
+        playblock(filebytes, blockstart, blocklen)
+        print(f'Finished TAP block #{blockcnt}')
 
 def playfile(filename: str):
     with open(filename, "rb") as file:
         filebytes = bytearray(file.read())
     filelen = len(filebytes)
-    fileblock = 0
-    filepos = 0
 
-    while filepos < filelen:
-        fileblock, filepos = playblock(filebytes, fileblock, filepos)
+    filename = filename.lower()
+    if filename.endswith(".tap"):
+        playtap(filebytes, filelen)
+    else:
+        print("File not supported")
+        return
 
     PLAYER.put(ZEROPULSE)
 
