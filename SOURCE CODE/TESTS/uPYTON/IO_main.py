@@ -8,37 +8,39 @@
 # 40 NEXT i
 
 import utime, gc
+import _thread
 
 from random import randint
 import os
 from rp2 import PIO, StateMachine, asm_pio
 from machine import Pin
 
-from TS.additional import TS_IO, set_ctrl, sel_bank
+from TS.TSPico_IO import TS_IO, set_ctrl, sel_bank, blocks
 
 
 @micropython.native
-def bloques(arr: bytearray):                            # Extract all blocks from a TAP file and returns an array of arrays of the blocks
+def SEND_MSG(MQ: StateMachine, msg, st: bytes):                  # Sends a status message back to the TS, once a command is finished
+
+    esc = MQ.put
+
+    esc(64)
+    esc(129)
+    esc(st)
+    esc(13)
+    for m in msg:
+        esc(m)
+    esc(0)
+
+    return
+
+
+@micropython.native
+def SAVE_HS(MQ: StateMachine):                                   # Implements the SAVE command on the TS side
     
-    pos = 0
-    blq = []
-
-    while (pos < len(arr)):
-        long = arr[pos] + (256*arr[pos+1])
-        desde = pos + 2
-        hasta = desde + long
-        blq.append(arr[desde:hasta])
-        
-        pos = pos + long + 2
-        
-    gc.collect()
-    print("Finished processing blocks")
-        
-    return(blq)
-
-
-@micropython.native
-def SAVE_HS(MQ: StateMachine):
+    global dead
+    global kill
+    
+    dead = 0
     
     r1 = range(21)
     crc_h = 0
@@ -46,7 +48,7 @@ def SAVE_HS(MQ: StateMachine):
     esc = MQ.put
     
     hdr = bytearray(21)
-    blk = bytearray(65535)
+    blk = bytearray(60000)
     
     MQ.put(64)
     for i in r1:
@@ -59,9 +61,9 @@ def SAVE_HS(MQ: StateMachine):
         crc_h = crc_h ^ hdr[i]
         
     if (hdr[i] !=  ant):
-        MQ.active(0)
         print("CRC ERROR!!!")
-        MQ.active(1)
+        dead = 1
+        return
         
     long = (256*hdr[15]) + hdr[14] + 4
     r2 = range(long)
@@ -70,33 +72,14 @@ def SAVE_HS(MQ: StateMachine):
     MQ.put(1)
     for i in r2:
         blk[i] = MQ.get()
-        
-    msg = "81 - CRC Error!"
+    
     totbytes = long + len(hdr)
     
-    stat = 1
-    
-    if stat:
-        msg = "80 - " + str(totbytes) + " bytes saved OK"
+    msg = "80 - " + str(totbytes) + " bytes saved OK"
+    SEND_MSG(MQ, msg, 1)
 
-        MQ.put(64)
-        esc(129)
-        esc(1)
-        esc(13)
-        for m in msg:
-            esc(m)
-        esc(0)
-    else:
-        msg = "81 - CRC Error in header"
-        MQ.put(64)
-        esc(129)
-        esc(0)
-        esc(13)
-        for m in msg:
-            esc(m)
-        esc(0)
-        
-#     print("we got this far....")
+    print("Hasta acá")
+    dead = 1
     
     gc.collect()
     blk = blk[:long]
@@ -127,6 +110,9 @@ def SAVE_HS(MQ: StateMachine):
     with open(filename, 'ab') as f1:
         f1.write(blk)
         
+    hdr = []
+    blk = []
+        
     gc.collect()    
     
     while(MQ.tx_fifo() != 0):
@@ -134,13 +120,18 @@ def SAVE_HS(MQ: StateMachine):
     
     print(MQ.tx_fifo(), MQ.rx_fifo())
 #     print("Finished SAVE successfully")
-    
+   
     return 
 
 
 @micropython.native
-def LOAD_HS(MQ:StateMachine, pre, arr):
+def LOAD_HS(MQ:StateMachine, pre, arr):                                     # Implements the LOAD command on the TS side
 
+    global dead
+    global kill
+    
+    dead = 0
+    
     pres = []
     r1 = range(10)
     totbytes = 0
@@ -156,9 +147,11 @@ def LOAD_HS(MQ:StateMachine, pre, arr):
     
     for ar in arr:
         if (pre[0] != ar[0]):
-            status = 3
             print("Block type error! ", ar[0], pre[0])
-            ar[0] = pre[0]
+            status = 3
+            dead = 1
+            return
+        
         totbytes += len(ar) + 2
         esc(64)
         for el in ar:
@@ -175,11 +168,10 @@ def LOAD_HS(MQ:StateMachine, pre, arr):
         if act >= tot_arr:
             break
         
-        esc(64)
-        esc(1)
-        
         pre = [0] * 10
         
+        esc(64)
+        esc(1)
         for i in r1:
             pre[i] = MQ.get()
         
@@ -191,12 +183,7 @@ def LOAD_HS(MQ:StateMachine, pre, arr):
 #     print(blq_t, crc, el, ar[0], ant, status)
     
     msg = str(totbytes) + " bytes loaded OK"
-    esc(64)                         # Final message here
-    esc(129)
-    esc(1)
-    for m in msg:
-        esc(m)
-    esc(0)
+    SEND_MSG(MQ, msg, 1)
         
     while(MQ.tx_fifo() != 0):
         pass
@@ -204,12 +191,20 @@ def LOAD_HS(MQ:StateMachine, pre, arr):
     print("Finished LOAD successfully")
     print(pres, totbytes, MQ.tx_fifo(), MQ.rx_fifo())
     
+    dead = 1
+    
     return
     
     
 @micropython.native
-def PROCESS_CMD(MQ, pre, msg, files):
+def PROCESS_CMD(MQ, pre, msg, files):                                      # Processes a command sent by the TS on the TS Pico, and returns a result
     
+    global dead
+    global kill
+    
+    dead = 0
+    
+    status = 1
     esc = MQ.put
     cmd = bytearray(100)
     lista_cmd = ['TPI:CDIR', 'TPI:MOUNT']
@@ -237,45 +232,26 @@ def PROCESS_CMD(MQ, pre, msg, files):
     if load_cmd:
         
         if cmd_exec.upper() == "TPI:DIR":
-
-            esc(64)
-            esc(129)
-            esc(1)
-            for m in msg:
-                esc(m)
-            esc(0)
+            SEND_MSG(MQ, msg, status)
             
         else:
-            
             f_mnt = cmd_exec[4:]
-            msg_mnt = "Mounting file: " + f_mnt
-            esc(64)
-            esc(129)
-            esc(1)
-            for m in msg_mnt:
-                esc(m)
-            esc(0)
-
-#             esc(64)
-#             esc(1)
-        
-    else:
-        
-        if cmd_exec.upper() in lista_cmd:
-            esc(64)
-            esc(129)
-            esc(0)
-            for m in cmd_exec:
-                esc(m)
-            esc(0)
+            if f_mnt in files:
+                msg_mnt = "Mounting file: " + f_mnt
+            else:
+                msg_mnt = "Error! File " + f_mnt + " not found!"
+                status = 0
+                f_mnt = []
+            SEND_MSG(MQ, msg_mnt, status)
             
-        else:    
-            esc(64)
-            esc(129)
-            esc(5)
-            for m in msg_err:
-                esc(m)
-            esc(0)
+    else:
+        if "TPI:CD " in cmd_exec.upper():
+            SEND_MSG(MQ, cmd_exec, 1)
+            
+        elif cmd_exec.upper() in lista_cmd:
+            SEND_MSG(MQ, cmd_exec, 0)
+        else:
+            SEND_MSG(MQ, msg_err, 5)
         
     MQ.get()
     
@@ -284,11 +260,18 @@ def PROCESS_CMD(MQ, pre, msg, files):
     
     print(MQ.tx_fifo(), MQ.rx_fifo())
     
+    dead = 1
+    
     return f_mnt
 
 
 @micropython.native
-def PERFORM_IO():
+def PERFORM_IO():                                                         # Main IO loop, for SAVE, LOAD and commands processing
+    
+    global dead
+    global kill
+    
+    kill = 0
     
     MQ = StateMachine(0, TS_IO, freq=15_000_000, out_base=Pin(2, Pin.OUT), in_base=Pin(2, Pin.IN), jmp_pin=Pin(11), sideset_base=Pin(12, Pin.OUT))
     MQ.active(0)
@@ -306,7 +289,7 @@ def PERFORM_IO():
     while True:
         
         files = []
-        lista = "%-22s" % "File Name" + "%-10s" % "Size"  
+        lista = "%-22s" % "File Name" + "%-10s" % "    Size"  
         lista = lista + "--------------------------------"
         for dirs in os.ilistdir():
 
@@ -322,28 +305,33 @@ def PERFORM_IO():
                 i += 1
         gc.collect()
         print("Free mem at start: " + str(gc.mem_free()))
-    
+        
         esc(1)
         for i in r1:
             pre[i] = MQ.get()
             
         if pre[0] == 0 and pre[1] == 0:
+            _thread.start_new_thread(CHK_STATUS, (MQ, ))
             print("SAVE")
             SAVE_HS(MQ)
         elif pre[0] == 0 and pre[1] < 10:
+            _thread.start_new_thread(CHK_STATUS, (MQ, ))
             print("LOAD/VERIFY/MERGE")
             LOAD_HS(MQ, pre, arr)
         elif pre[0] == 66:
+#             _thread.start_new_thread(CHK_STATUS, (MQ, ))
             print("COMMAND")
             f_mnt = PROCESS_CMD(MQ, pre, lista, files)
             if f_mnt:
+                arr = []
                 archivo = open(f_mnt)
                 arr = bytearray(archivo.read())
-                arr = bloques(arr)
+                arr = blocks(arr)
                 print("File " + f_mnt + " mounted correctly")
 
         else:
             print("Unrecognized command", pre[0], pre[1])
+            MQ.get()
             MQ.active(0)
             utime.sleep(.01)
             MQ.active(1)
@@ -353,26 +341,57 @@ def PERFORM_IO():
     return    
         
 
+@micropython.native
+def CHK_STATUS(MQ: StateMachine):                                      # Watchdog that executes on the second thread, 
+                                                                       # and kills the IO routine if needed
+    global dead
+    global kill
+    
+    kill = 0
+    totcount = 0
+    
+    while totcount <= 10:
+        utime.sleep(.5)
+        if dead:
+            break
+        totcount += 1
+#         print("Count: " +str(totcount))
+
+    if not dead:
+        print("Abnormal termination. Clearing TX/RX FIFO....")
+        while not dead:
+            MQ.exec("pull (noblock)")
+            MQ.exec("set (osr, null)")
+            MQ.exec("set (isr, null)")
+            MQ.exec("push (noblock)")
+            kill = 1
+        MQ.get()
+        MQ.active(0)
+        utime.sleep(.01)
+        MQ.active(1)
+        print("TX/RX FIFO successfully cleared. Operation finished")
+        
+    else:
+        print("Operation ended normally")
+        
+    kill = 0
+    
+    return
+
+
 ROM = StateMachine(4, set_ctrl, freq=75_000_000, in_base=Pin(0, Pin.IN), jmp_pin=Pin(22), set_base=Pin(19, Pin.OUT), sideset_base=Pin(26, Pin.OUT))
 ROM.active(1)
 
 BANK = StateMachine(5, sel_bank, freq=75_000_000, jmp_pin=Pin(22), out_base=Pin(15, Pin.OUT))
 BANK.active(1)
 
+global dead
+global kill
+
 input("Press any key to start ROM/DCK switching")
 
-# archivo = open("TAP/Basic 64.tap")
-# arr = bytearray(archivo.read())
-# arr = bloques(arr)
-# for ar in arr:
-#     print(len(ar))
-
-BANK.put(163)          # This value is for page 0 ROM (LSB=0000) , page 10 DCK (MSB=1010). Change as desired to select ROM/DCK image from Flash
-
-a = 0
+BANK.put(163)          # This value is for page 10 DCK (MSB=1010), page 3 ROM (LSB=0011). Change as desired to select ROM/DCK image from Flash
 
 input("Press any key to start testing LOAD/SAVE routines...")
     
 PERFORM_IO()
-    
-
