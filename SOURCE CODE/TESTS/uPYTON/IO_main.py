@@ -319,7 +319,7 @@ def PERFORM_IO():                                                         # Main
             print("LOAD/VERIFY/MERGE")
             LOAD_HS(MQ, pre, arr)
         elif pre[0] == 66:
-#             _thread.start_new_thread(CHK_STATUS, (MQ, ))
+            _thread.start_new_thread(CHK_STATUS, (MQ, ))
             print("COMMAND")
             f_mnt = PROCESS_CMD(MQ, pre, lista, files)
             if f_mnt:
@@ -367,7 +367,9 @@ def CHK_STATUS(MQ: StateMachine):                                      # Watchdo
             MQ.exec("set (isr, null)")
             MQ.exec("push (noblock)")
             kill = 1
-        MQ.get()
+        while MQ.rx_fifo() != 0:
+            MQ.get()
+#        MQ.get()
         MQ.active(0)
         utime.sleep(.01)
         MQ.active(1)
