@@ -331,11 +331,13 @@ def PERFORM_IO():                                                         # Main
 
         else:
             print("Unrecognized command", pre[0], pre[1])
-            MQ.get()
+            print(MQ.tx_fifo(), MQ.rx_fifo())
+            while MQ.rx_fifo() != 0:
+                MQ.get()
             MQ.active(0)
             utime.sleep(.01)
             MQ.active(1)
-        
+
         print("Free mem at finish: " + str(gc.mem_free()))
         
     return    
