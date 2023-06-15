@@ -48,7 +48,7 @@ def SAVE_HS(MQ: StateMachine):                                   # Implements th
     esc = MQ.put
     
     hdr = bytearray(21)
-    blk = bytearray(58000)
+    blk = bytearray(50000)
     
     MQ.put(64)
     for i in r1:
@@ -160,6 +160,11 @@ def LOAD_HS(MQ:StateMachine, pre, arr):                                     # Im
         for el in ar:
             MQ.put(el)
         
+        if kill:
+            print("LOAD failed!")
+            dead = 1
+            return
+        
         blq_t = MQ.get()
         crc = MQ.get()
         ant = pre[0]
@@ -177,8 +182,14 @@ def LOAD_HS(MQ:StateMachine, pre, arr):                                     # Im
         esc(1)
         for i in r1:
             pre[i] = MQ.get()
-        
+            
         esc(1)
+        
+        if kill:
+            print("LOAD failed!")
+            dead = 1
+            return
+        
         act += 1
         print(blq_t, crc, el, ar[0], ant, status)
         pres.append(pre)
@@ -355,14 +366,14 @@ def CHK_STATUS(MQ: StateMachine):                                      # Watchdo
     kill = 0
     totcount = 0
     
-#     print("Starting watchdog...")
+    print("Starting watchdog...")
     while totcount <= 500:
         utime.sleep(.01)
         if dead:
             break
         totcount += 1
     if not dead:
-#         print("Abnormal termination. Clearing TX/RX FIFO....")
+        print("Abnormal termination. Clearing TX/RX FIFO....")
         while not dead:
             MQ.exec("pull (noblock)")
             MQ.exec("set (osr, null)")
