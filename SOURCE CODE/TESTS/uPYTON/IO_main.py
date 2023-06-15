@@ -48,7 +48,7 @@ def SAVE_HS(MQ: StateMachine):                                   # Implements th
     esc = MQ.put
     
     hdr = bytearray(21)
-    blk = bytearray(60000)
+    blk = bytearray(58000)
     
     MQ.put(64)
     for i in r1:
@@ -73,17 +73,22 @@ def SAVE_HS(MQ: StateMachine):                                   # Implements th
     for i in r2:
         blk[i] = MQ.get()
     
+    if kill:
+        print("SAVE failed", MQ.tx_fifo(), MQ.rx_fifo())
+        dead = 1
+        blk = []
+#         gc.collect()
+        return
+    
     totbytes = long + len(hdr)
     
     msg = "80 - " + str(totbytes) + " bytes saved OK"
     SEND_MSG(MQ, msg, 1)
-
-    print("Hasta acá")
+   
     dead = 1
     
-    gc.collect()
     blk = blk[:long]
-    gc.collect()
+#     gc.collect()
     
     l_hdr = len(hdr) - 2
     hdr1 = int(l_hdr / 256)
@@ -112,15 +117,13 @@ def SAVE_HS(MQ: StateMachine):                                   # Implements th
         
     hdr = []
     blk = []
-        
-    gc.collect()    
+#     gc.collect()    
     
     while(MQ.tx_fifo() != 0):
         pass
     
-    print(MQ.tx_fifo(), MQ.rx_fifo())
-#     print("Finished SAVE successfully")
-   
+    print("Finished SAVE successfully", MQ.tx_fifo(), MQ.rx_fifo())
+
     return 
 
 
@@ -337,7 +340,7 @@ def PERFORM_IO():                                                         # Main
             MQ.active(0)
             utime.sleep(.01)
             MQ.active(1)
-
+        
         print("Free mem at finish: " + str(gc.mem_free()))
         
     return    
@@ -352,15 +355,14 @@ def CHK_STATUS(MQ: StateMachine):                                      # Watchdo
     kill = 0
     totcount = 0
     
-    while totcount <= 10:
-        utime.sleep(.5)
+#     print("Starting watchdog...")
+    while totcount <= 500:
+        utime.sleep(.01)
         if dead:
             break
         totcount += 1
-#         print("Count: " +str(totcount))
-
     if not dead:
-        print("Abnormal termination. Clearing TX/RX FIFO....")
+#         print("Abnormal termination. Clearing TX/RX FIFO....")
         while not dead:
             MQ.exec("pull (noblock)")
             MQ.exec("set (osr, null)")
@@ -369,14 +371,13 @@ def CHK_STATUS(MQ: StateMachine):                                      # Watchdo
             kill = 1
         while MQ.rx_fifo() != 0:
             MQ.get()
-#        MQ.get()
         MQ.active(0)
-        utime.sleep(.01)
+        utime.sleep(.1)
         MQ.active(1)
         print("TX/RX FIFO successfully cleared. Operation finished")
         
     else:
-        print("Operation ended normally")
+        print("Ending watchdog. Operation ended normally")
         
     kill = 0
     
@@ -394,7 +395,7 @@ global kill
 
 input("Press any key to start ROM/DCK switching")
 
-BANK.put(163)          # This value is for page 10 DCK (MSB=1010), page 3 ROM (LSB=0011). Change as desired to select ROM/DCK image from Flash
+BANK.put(162)          # This value is for page 10 DCK (MSB=1010), page 3 ROM (LSB=0011). Change as desired to select ROM/DCK image from Flash
 
 input("Press any key to start testing LOAD/SAVE routines...")
     
