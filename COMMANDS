@@ -1,0 +1,100 @@
+ROM-IMAGE-RELEASE-BETA
+
+TIMEX BASIC TPI COMANDS
+
+10 SAVE “TPI:TAPE” 				      // Select TAPE port as Default	
+20 LOAD “TPI:MYFILE-001.TAP”		// Create “MYFILE-001.TAP” on SD
+30 LOAD “123.COD”CODE 40000,100 // Load Code Block From TAPE
+40 SAVE “TPI:SDCARD”  			    // Select SD port as Default
+50 SAVE “123.COD” CODE 40000,100// Save Code Block to SD into .TAP File
+60 SAVE "TPI:CLOSE"				      // Close .TAP FIle
+70 STOP
+
+
+
+	The following commands and the function for which they were created are detailed in this chapter and are additional to those existing in the BASIC operating system.
+
+2.1 LOAD "TPI:<FILENAME.TAP>" 		Load / Create a .TAP FILE to use.
+2.2 LOAD "TPI:TAPDIR" DATA A$
+2.3 LOAD "TPI:PATH" DATA A$()		A$=SD Path STRING A$(1) = 
+2.4 LOAD "TPI:CONFIG" DATA A$()	A$()=LOAD CONFIG STRING
+2.5 SAVE "TPI:CONFIG" DATA A$()	A$()=SAVE CONFIG STRING
+2.6 SAVE "TPI:CD  [PATH]" 		  Change Directory
+2.7 SAVE "TPI:CD\" 		 	        Change Directory to the ROOT
+2.8 SAVE "TPI:CLOSE" 			      Close Current TAP File
+2.9 SAVE "TPI:DELETE" 			    Delete Current TAP File & Close File
+2.10 SAVE "TPI:REWIND" 			    Rewind Tape Pointer
+2.11 SAVE "TPI:NEXT" 			      Move pointer to next Program Block
+2.12 SAVE "TPI:APPEND" 			    Move Pointer to the End of file
+2.13 SAVE "TPI:TAPE"			      Force to use Standard Tape Storage
+2.14 SAVE "TPI:SDCARD"			    Force to use SD Storage
+2.15 SAVE "TPI:STOP"			      Stop the SD Storage & Unmount SD
+2.16 SAVE "TPI:FRESET"			    Factory Reset Configuration
+
+	The following commands work exactly as described in the Timex 2068 User's Manual Chapter 4 Pages 37 to 53, accepting the tokens LINE, CODE, SCREEN$, DATA as modifiers as appropriate, respecting the original syntax of each of them.
+
+2.17 SAVE “NOMBRE”			    SAVE PROGRAM IN THE CURRENT .TAP FILE
+2.18 LOAD “NOMBRE”			    LOAD PROGRAM FROM THE CURRENT .TAP FILE
+2.19 VERIFY “NOMBRE”			  VERIFY PROGRAM FROM THE CURRENT .TAP FILE
+2.20 MERGE “NOMBRE”			    MERGE PROGRAM FROM THE CURRENT .TAP FILE
+
+The following commands work exactly as described in the Timex 2068 User's Manual
+
+2.21 LPRINT / LLIST			SEND OUTPUT PRINTER TO FILE .TXT
+
+SAVE "TPI:OPPRINT"			(Open LPRINT capture file)
+
+SAVE "TPI:CLPRINT"			(Close LPRINT capture file)
+
+The capture file name is automatically assigned sequentially and is located inside the \CAPTURE folder on the SD card.
+
+Examples:
+
+LPRINT CHR$ 65;
+LPRINT CHR$ 144;
+LPRINT "1"; INK 4;"2"; PAPER 6;"3"
+LPRINT "TEST"
+LET A$=”TS-PICO” : LPRINT A$
+
+LPRINT OVER <VALUE> send to printer the code (<VALUE> + 128), used to send special ASCII codes up to 127.
+
+LPRINT OVER 37;				SEND BYTE CODE 165 TO THE PRINTER
+
+To define the page size to be used in text mode, use the following command:
+
+SAVE "TPI:PRNSZ" CODE 80,72
+
+(Default Printer params are: Text SIZE 80 COLUMNAS / 72 LINES PER PAGE)
+
+If you want to enable automatic paging
+
+SAVE "TPI:AUTOPG"
+
+To add the CR+LF automatically to the end of each print line execute.
+
+SAVE "TPI:AUTOLF"
+
+and it is removed with:
+
+SAVE "TPI:NOAUTOLF"
+
+
+2.22 COPY					COPY SCREEN TO .BMP FILE
+
+To copy the screen to a .BMP file, the COPY command is used.
+The commands related to the generation of the BMP image file are the following:
+
+SAVE <FILENAME> CODE <X-SIZE>,<Y-SIZE>
+
+STD RES:
+SAVE "TPI:BMP" CODE 256,192
+SAVE "TPI:BMP" CODE 512,384
+SAVE "TPI:BMP" CODE 1024,768
+SAVE "TPI:BMP" CODE 2048,1596
+
+HI RES
+SAVE "TPI:BMP" CODE 512,192
+SAVE "TPI:BMP" CODE 1024,384
+SAVE "TPI:BMP" CODE 2048,768
+SAVE "TPI:BMP" CODE 4096,1596
+
