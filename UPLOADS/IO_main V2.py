@@ -486,10 +486,10 @@ def LOAD_TS_REG(MQ:StateMachine, pre, arch):                                    
     while(MQ.tx_fifo() != 0):
         pass
             
-    cur_buf = []
-    nxt_buf = []
-    gc.collect()
-    print(gc.mem_free())
+    cur_buf = []                                                 # This unloads the TAP once finished, to save Pico RAM. We should decide
+    nxt_buf = []                                                 # what is better, this (forces user to re-mount - maybe with another command?)
+    gc.collect()                                                 # or keep file in mem, possibly crashing for lack of RAM. Two bad choices.
+    print(gc.mem_free())                                         # Let's discuss this
 
     print("Finished LOAD TS REGULAR successfully")
     
@@ -578,7 +578,7 @@ def LOAD_ZX_REG(MQ:StateMachine, arch):                                         
     while(MQ.rx_fifo() != 0):
         print("Buffer ZX REG:", MQ.get())                                            # Informative; to see whether there's something left on the RX FIFO
         
-    cur_buf = []
+    cur_buf = []                                                                     # Please read remarks about this on LOAD_TS_REG
     nxt_buf = []
     gc.collect()
     print(gc.mem_free())
