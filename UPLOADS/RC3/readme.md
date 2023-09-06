@@ -13,6 +13,7 @@ uPython modules for RC3. Notice hardware is Jeff's board with modifications acco
 - Commands now use a dictionary of functions. Unlimited number of commands
 - Commands still not implemented now inform so.
 - New commands added: **TPI:MEMBOOT** and **TPI:MEMDOCK** for changing ROM/DCK images on the fly
+- Support for external, user-defined commands vía the external, dynamically- imported library **ext_cmd.py**
 
 ## KNOWN ISSUES: ##
 - Clearly there's something off with the power-on sequence. When the Pico is only powered by the TS, the latter hangs and there's no way to start it properly. When we power the Pico up from the USB, everything works as expected, even if we don't open Thonny at all
