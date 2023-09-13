@@ -548,7 +548,9 @@ def SAVE_ZX(MQ: StateMachine):                                               # Z
     
     dead = 1
     
-    filename = hdr[4:14].decode() + ".tap"
+    filename = hdr[4:14].decode()
+    filename = filename.strip() + ".tap"	'remove spaces from filename
+    filename = cur_path + "/" + filename
     print(filename)
     
     with open(filename, 'wb') as f1:
