@@ -913,11 +913,11 @@ def TS2068_IO():                                                        # Main I
     BANK = StateMachine(5, sel_bank, freq=150_000_000, jmp_pin=Pin(26), out_base=Pin(15, Pin.OUT))
     BANK.active(1)
     
-    memmap[0] = 14         # We save the value used before for Flash/SRAM ROM/DCK activation bitmap
+    memmap[0] = 10         # We save the value used before for Flash/SRAM ROM/DCK activation bitmap
     memmap[1] = 195        # and for DCK/ROM addressing, in the global array memmap
 
     ROM.put(memmap[0])     # This value is for Flash activation on DCK access (MSB=10), and also for ROM access (LSB=10)
-    BANK.put(memmap[0])    # This value is for page 10 DCK (MSB=1010), page 3 ROM (LSB=0011). Change as desired to select ROM/DCK image from Flash
+    BANK.put(memmap[1])    # This value is for page 10 DCK (MSB=1010), page 3 ROM (LSB=0011). Change as desired to select ROM/DCK image from Flash
                            # Cart 00 = 128; cart 01 = 160; cart 02 = 192; cart 03 = 224
 
 
