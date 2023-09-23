@@ -1207,6 +1207,7 @@ def ZX48_IO():                                                              # Ma
 @micropython.native
 def DIR_FILES():                                                         # Get all files and directories from current directory
     
+    global VERBOSE
     files = []
     lista = ""
     header = ""
@@ -1215,11 +1216,11 @@ def DIR_FILES():                                                         # Get a
     dir_list = os.ilistdir()                                             # Get the directories and files in the current working directory
     
     for item in dir_list:
-        if item[1] = isdir:
+        if item[1] == isdir:
             dirs += "%-22s" % ("<" + item[0][:20] + ">") + "%10s" % "0 b"
             if VERBOSE:
                 msglog(dirs)
-        elif item[1] = isfile:
+        elif item[1] == isfile:
             nom = "%-22s" % item[0]
             nom = nom[:22]
             size = int(item[3])
