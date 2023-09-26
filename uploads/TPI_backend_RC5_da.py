@@ -1215,49 +1215,49 @@ def DIR_FILES():                                                         # Get a
     isfile = 0x8000
     dir_list = os.ilistdir()                                             # Get the directories and files in the current working directory
     
-    for item in dir_list:
-        if item[1] == isdir:
-            dirs += "%-22s" % ("<" + item[0][:20] + ">") + "%10s" % "0 b"
-            if VERBOSE:
-                msglog(dirs)
-        elif item[1] == isfile:
-            nom = "%-22s" % item[0]
-            nom = nom[:22]
-            size = int(item[3])
-            if size >= 1024:
-                size = size / 1024
-                size_txt = "%.2f" % (size) + " Kb"
-            else:
-                size_txt = str(size) + " b"
-            lista += nom + "%10s" % (size_txt)
-            files.append(item[0])
-            i += 1
+#     for item in dir_list:
+#         if item[1] == isdir:
+#             dirs += "%-22s" % ("<" + item[0][:20] + ">") + "%10s" % "0 b"
+#             if VERBOSE:
+#                 msglog(dirs)
+#         elif item[1] == isfile:
+#             nom = "%-22s" % item[0]
+#             nom = nom[:22]
+#             size = int(item[3])
+#             if size >= 1024:
+#                 size = size / 1024
+#                 size_txt = "%.2f" % (size) + " Kb"
+#             else:
+#                 size_txt = str(size) + " b"
+#             lista += nom + "%10s" % (size_txt)
+#             files.append(item[0])
+#             i += 1
+#             
+#     lista = dirs + lista
+#     if VERBOSE:
+#         msglog(lista)
             
-    lista = dirs + lista
-    if VERBOSE:
-        msglog(lista)
             
-            
-#    for dirs in os.ilistdir():
-
-#        if dirs[1] == 16384:
-#            nom = dirs[0][:20]
-#            lista += "%-22s" % ("<" + nom + ">") + "%10s" % "0 b"
-#    i = 0
-#    for archs in os.ilistdir():
-#        if archs[1] == 32768:
-#            nom = "%-22s" % archs[0]
-#            nom = nom[:22]
-#            size = int(archs[3])
-#            if size >= 1024:
-#                size = size / 1024
-#                size_txt = "%.2f" % (size) + " Kb"
-#            else:
-#                size_txt = str(size) + " b"
-#            lista += nom + "%10s" % (size_txt)
-#            files.append(archs[0])
-#            i += 1
-            
+   for dirs in os.ilistdir():
+       if dirs[1] == 16384:
+           nom = dirs[0][:20]
+           lista += "%-22s" % ("<" + nom + ">") + "%10s" % "0 b"
+           
+   i = 0
+   for archs in os.ilistdir():
+       if archs[1] == 32768:
+           nom = "%-22s" % archs[0]
+           nom = nom[:22]
+           size = int(archs[3])
+           if size >= 1024:
+               size = size / 1024
+               size_txt = "%.2f" % (size) + " Kb"
+           else:
+               size_txt = str(size) + " b"
+           lista += nom + "%10s" % (size_txt)
+           files.append(archs[0])
+           i += 1
+    msglog(lista)        
     header = "Path:" + os.getcwd()
     header = header[:32]
     header = "%-32s" % (header)
