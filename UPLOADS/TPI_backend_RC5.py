@@ -3,13 +3,13 @@ import _thread
 import time
 import gc
 import os
+import json
 
 from rp2 import StateMachine, asm_pio, PIO
 from machine import Pin, freq, SPI
 
-from TS.TPI_extcmd import *
+# from TS.TPI_extcmd import *
 from TS.sdcard import *
-
 
 
 @asm_pio(                                       # Bank selection via A15..A18
@@ -44,14 +44,9 @@ def sel_bank():
     )
 def set_ctrl():
     wrap_target()
-# changed 28Aug2023
-#    set(pins, 3)
-#    mov(y, null)
-#    mov(pins, invert(null))
     mov(pins, invert(null))
     mov(y, null)
     set(pins, 3)
-
     pull(noblock)
     mov(x, osr)
     wait (0, gpio, 13)
@@ -71,9 +66,7 @@ def set_ctrl():
     jmp(y_dec, "pass")
     set(pins, 0)
     label("wait")
-# added 28Aug2023
-#    nop()					[4]
-    nop()					[10]
+    nop()                  [10]
     out(pins, 2)
     label("pass")
     wait (1, gpio, 13)
@@ -84,10 +77,6 @@ def set_ctrl():
     sideset_init=(PIO.OUT_HIGH),
     out_init=(PIO.OUT_LOW,) * 8, 
     out_shiftdir=PIO.SHIFT_RIGHT,
-#     autopull=True,
-#     pull_thresh=8,
-#     autopush=True,
-#     push_thresh=9,
     in_shiftdir=PIO.SHIFT_LEFT,
     )
 def TS_IO():
@@ -163,25 +152,31 @@ def SA_NOT_IMP(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd
 def CDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista, files):
     
     global cur_path
-
-    SEND_MSG(MQ, "Attempting to CWD to dir: ", cmd[10:], 1)
     
     ACTIVATE_SD()
     
     new_path = cur_path + "/" + cmd[10:]
     os.chdir(cur_path)
+
+    message = "Changed dir to: "  + cmd[10:]
+    status = 1
     
     try:
         os.chdir(new_path)
+        gc.collect()
         lista, files = DIR_FILES()
         
     except OSError:                                                                 # if filesystem error, do nothing. Ignore and continue
-        pass
+        
+        message = "OS error changing to: "  + cmd[10:]
+        status = 3
     
     cur_path = os.getcwd()
-    
     os.umount("/sd")
+    
     MQ = ACTIVATE_MQ()
+    
+    SEND_MSG(MQ, message, "Current: " + cur_path, status)
     
     return lista, files, False
                 
@@ -205,26 +200,56 @@ def MDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, list
     
     global cur_path
     
-    SEND_MSG(MQ, "Attempting to create dir: ", cmd[10:], 1)
     ACTIVATE_SD()
-    
     os.chdir(cur_path)
+    
+    message = "Created dir: "  + cmd[10:]
+    status = 1
     
     try:
         os.mkdir(cmd[10:])
         lista, files = DIR_FILES()
         
     except OSError:
-        pass
-    
-    cur_path = os.getcwd()
+        
+        message = "OS error creating: "  + cmd[10:]
+        status = 3
     
     os.umount("/sd")
     MQ = ACTIVATE_MQ()
     
+    SEND_MSG(MQ, message, "", status)
+    
     return lista, files, False
-     
-     
+                
+
+def RMDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista, files):
+    
+    global cur_path
+    
+    ACTIVATE_SD()
+    os.chdir(cur_path)
+    
+    message = "Removed dir: "  + cmd[10:]
+    status = 1
+    
+    try:
+        os.rmdir(cmd[10:])
+        lista, files = DIR_FILES()
+        
+    except OSError:
+        
+        message = "OS error removing: "  + cmd[10:]
+        status = 3
+    
+    os.umount("/sd")
+    MQ = ACTIVATE_MQ()
+    
+    SEND_MSG(MQ, message, "", status)
+    
+    return lista, files, False
+                
+
 def ZX48(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista, files):
     
     SEND_MSG(MQ, 'Changing to ZX48 mode. To returnto TS, type: SAVE "OUT 10, 100"', "", 1)
@@ -246,7 +271,7 @@ def MEMBOOT(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, l
         SEND_MSG(MQ, 'Change ROM to MEM=' + str(par1) + ', PAGE=' + str(par2), "", 1)
         val1 = ROM_SM & 12
         ROM_SM = val1 + par1
-        val1 =BANK_SM & 240
+        val1 = BANK_SM & 240
         BANK_SM = val1 + par2
         
         ROM.put(ROM_SM)
@@ -285,26 +310,26 @@ def SEND_MSG(MQ: StateMachine, msg, msg1, st: bytes):                  # Sends a
     
     global VERBOSE
     
-    esc = MQ.put
+    wrt = MQ.put
     
     if VERBOSE:
     
-        esc(64)
-        esc(129)
-        esc(st)
-        esc(13)
+        wrt(64)
+        wrt(129)
+        wrt(st)
+        wrt(13)
         for m in msg:
-            esc(m)
+            wrt(m)
         if msg1:
-            esc(13)
+            wrt(13)
             for m in msg1:
-                esc(m)
-        esc(0)
+                wrt(m)
+        wrt(0)
         
     else:
         
-        esc(64)
-        esc(st)
+        wrt(64)
+        wrt(st)
         
     while(MQ.tx_fifo() !=0):
         pass
@@ -318,36 +343,39 @@ def SEND_MSG2(MQ: StateMachine, msg, st: bytes):                       # Sends a
     global kill
     global dead
         
-    esc = MQ.put
+    wrt = MQ.put
     r = range(640)
     
     scroll = "press N to stop                "
     
-    esc(64)
-    esc(134)
-    esc(st)
-    esc(13)
+    wrt(64)
+    wrt(134)
+    wrt(st)
+    wrt(13)
+    
+    print(MQ.get())
     
     while True:
         
         dead = False
-        _thread.start_new_thread(CHK_STATUS, (MQ, ))
+#         _thread.start_new_thread(CHK_STATUS, (MQ, 5))
     
         for i in r:
-            esc(msg[i])
+            wrt(msg[i])
         for m in scroll:
-            esc(m)
+            wrt(m)
         
         dead = True
         
         if kill:
             print("DIR failed", MQ.tx_fifo(), MQ.rx_fifo())
-            dead = True
             return
+            
+        wrt(0)
+        wrt(100)
         
-        esc(0)
-        esc(100)
-        MQ.get()    
+        if (MQ.get() == 78):
+            return
         
         msg = msg[640:]
         
@@ -361,10 +389,7 @@ def SEND_MSG2(MQ: StateMachine, msg, st: bytes):                       # Sends a
         else:
             r = range(672)
             
-        if (MQ.get() == 78):
-            return
-
-    dead = True
+        print(len(msg), MQ.tx_fifo(), MQ.rx_fifo())        
     
     return
 
@@ -399,7 +424,7 @@ def ACTIVATE_SD():
 
 
 @micropython.native
-def CHK_STATUS(MQ: StateMachine):                                      # Watchdog that executes on the second thread, 
+def CHK_STATUS(MQ: StateMachine, secs):                                      # Watchdog that executes on the second thread, 
                                                                        # and kills the IO routine if needed.
     global kill
     global dead
@@ -408,10 +433,12 @@ def CHK_STATUS(MQ: StateMachine):                                      # Watchdo
     
     kill = False
     
-#     print("Starting watchdog...")
+    print("Starting watchdog...")
+    
+    secs = secs * 1_000_000
     
     t_init = time.ticks_us()
-    while (time.ticks_us() - t_init) < 5_000_000:
+    while (time.ticks_us() - t_init) < secs:
         if dead:
             break
     if not dead:
@@ -446,7 +473,7 @@ def CHK_STATUS(MQ: StateMachine):                                      # Watchdo
 
 
 @micropython.native
-def GET_CUR_BUF():
+def GET_FULL_BUF():
 
     global offset
     global cur_buf
@@ -456,18 +483,9 @@ def GET_CUR_BUF():
     if (offset >= totlen):
         return
     
-    if (totlen > BUF_SIZE and CACHE_LARGE_FILES):
-        SD_file = False
-        
-    else:
-        
-        SD_file = True    
-#         ACTIVATE_SD()
-#         sd = SDCard(spi, U3_CS)
-#         os.mount(sd, "/sd")
-    
     totlen = os.stat(f_name)[6]
     size_rd = totlen - offset
+    
     if (size_rd >= BUF_SIZE):
         size_rd = BUF_SIZE
     rd_bytes = bytearray(size_rd)
@@ -478,13 +496,6 @@ def GET_CUR_BUF():
     arch.readinto(rd_bytes)
 
     offset = offset + len(rd_bytes)
-    
-    arch.close()
-    
-    try:
-        os.umount("/sd")
-    except:
-        pass
     
     while (rd_bytes):
         long = rd_bytes[0] + (256*rd_bytes[1])
@@ -505,13 +516,11 @@ def GET_CUR_BUF():
         offset = offset - 21
         
     print(offset, totlen, len(cur_buf))
-#     print(gc.mem_free())    
     rd_bytes = []
 #     gc.collect()
     
-#     if SD_file:
-#         ACTIVATE_MQ()
-    
+    return
+
 
 @micropython.native
 def GET_NXT_BUF():
@@ -526,15 +535,14 @@ def GET_NXT_BUF():
     
     totlen = os.stat(f_name)[6]
     size_rd = totlen - offset
+    
     if (size_rd >= BUF_SIZE):
         size_rd = BUF_SIZE
+        
     rd_bytes = bytearray(size_rd)
-    
     arch = open(f_name, "rb")
-
     arch.seek(offset)
     arch.readinto(rd_bytes)
-
     arch.close()
     
     try:
@@ -560,9 +568,9 @@ def GET_NXT_BUF():
             rd_bytes = []
             
     offset = offset + len(rd_bytes)
-    
-        
     print(offset, totlen, len(cur_buf))
+    
+    return
 
 
 @micropython.native
@@ -608,7 +616,7 @@ def SAVE_TS(MQ: StateMachine):                                                  
     r1 = range(21)
     crc_h = 0
     ant = 0
-    esc = MQ.put
+    wrt = MQ.put
     
     hdr = bytearray(21)
     blk = bytearray(BUF_SIZE)                   # <---- ojo con tamaño con cuelgues en SAVE
@@ -707,7 +715,7 @@ def SAVE_ZX(MQ: StateMachine):                                               # Z
     r1 = range(21)
     crc_h = 0
     ant = 0
-    esc = MQ.put
+    wrt = MQ.put
     
     hdr = bytearray(21)
     blk = bytearray(BUF_SIZE)
@@ -785,7 +793,7 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     led = Pin(25, Pin.OUT)
     
     dead = False
-    _thread.start_new_thread(CHK_STATUS, (MQ, ))                                          
+    _thread.start_new_thread(CHK_STATUS, (MQ, 10))                                          
 #     print("Long bloque: ", len(cur_buf[0]), len(cur_buf))
     
     totbytes = 0
@@ -793,16 +801,16 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     crc = 0
     status = 1
     
-    esc = MQ.put
+    wrt = MQ.put
     
     totbytes = len(cur_buf[0]) + 2
     
-    esc(64)
+    wrt(64)
     
     led.value(1)
     if cur_buf:
         for el in cur_buf[0]:
-            esc(el)
+            wrt(el)
             
             if kill:
                 print("LOAD failed!")
@@ -820,27 +828,21 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
         del cur_buf[0]
     
     if not cur_buf:
-        if (not CACHE_LARGE_FILES):
-            ACTIVATE_SD()
-            GET_CUR_BUF()
-        
-            utime.sleep(1.6)
-            MQ = StateMachine(0, TS_IO, freq=15_000_000, out_base=Pin(2, Pin.OUT), in_base=Pin(2, Pin.IN), jmp_pin=Pin(11), sideset_base=Pin(12, Pin.OUT))
-            MQ.active(1)
+        if (CACHE_LARGE_FILES):
+            GET_FULL_BUF()
         else:
-            GET_CUR_BUF()
+            ACTIVATE_SD()
+            GET_NXT_BUF()
+            utime.sleep(WAIT_SD)
+            ACTIVATE_MQ()
             
-    
-#     if not not_mounted:
-        
-#     msg = str(totbytes) + " bytes loaded OK"
-#     SEND_MSG(MQ, msg, "", 1)
+    msg = str(totbytes) + " bytes loaded OK"
+    SEND_MSG(MQ, msg, "", 1)
 
     dead = True
-    led.value(0)
     
-    esc(64)
-    esc(1)
+#     wrt(64)
+#     wrt(1)
     
 #     while(MQ.tx_fifo() != 0):
 #         pass
@@ -858,7 +860,7 @@ def LOAD_ZX(MQ:StateMachine):                                              # ZX 
     global offset
     
     dead = False
-    esc = MQ.put
+    wrt = MQ.put
     
     led = Pin(25, Pin.OUT)
     
@@ -884,15 +886,16 @@ def LOAD_ZX(MQ:StateMachine):                                              # ZX 
         pass
     
     if not cur_buf:
-        if (not CACHE_LARGE_FILES):
-            ACTIVATE_SD()
-            GET_CUR_BUF()
-        
-            MQ = StateMachine(0, TS_IO, freq=15_000_000, out_base=Pin(2, Pin.OUT), in_base=Pin(2, Pin.IN), jmp_pin=Pin(11), sideset_base=Pin(12, Pin.OUT))
-            MQ.active(1)
-            utime.sleep(WAIT_SD)
+        if (CACHE_LARGE_FILES):
+            GET_FULL_BUF()
         else:
-            GET_CUR_BUF()
+            ACTIVATE_SD()
+            GET_NXT_BUF()
+        
+#             MQ = StateMachine(0, TS_IO, freq=15_000_000, out_base=Pin(2, Pin.OUT), in_base=Pin(2, Pin.IN), jmp_pin=Pin(11), sideset_base=Pin(12, Pin.OUT))
+#             MQ.active(1)
+            MQ = ACTIVATE_MQ()
+            utime.sleep(WAIT_SD)
             
     while(MQ.rx_fifo() != 0):
         print("Buffer ZX REG:", MQ.get())                  # Related to the previous; consumes unused characters  
@@ -911,15 +914,15 @@ def PRINT_IO(MQ: StateMachine, pre):                                            
     prn = bytearray(10000)
     end_msg = "File 0001.txt closed OK"
     r1 = range(10)
-    esc = MQ.put
+    wrt = MQ.put
 
     pos = 0
     while True:
         prn[pos] = pre[3]
         pos += 1
         
-        esc(64)
-        esc(1)
+        wrt(64)
+        wrt(1)
         
         pre = [0] * 10
         for i in r1:
@@ -927,8 +930,8 @@ def PRINT_IO(MQ: StateMachine, pre):                                            
         if pre[1] != 5:
             break
     
-    esc(64)
-    esc(1)
+    wrt(64)
+    wrt(1)
     
     SEND_MSG(MQ, end_msg, "", 1)
     
@@ -962,21 +965,35 @@ def TS2068_IO():                                                        # Main I
 # This values should be retrieved from a .ini file in production
 # and saved when modified
 
-    global VERBOSE
-    global CACHE_LARGE_FILES
-    global BUF_SIZE
-    global WAIT_SD
-    global ROM_SM                                                      # initial value for the ROM StateMachine
-    global BANK_SM                                                     # initial value for the BANK StateMachine
 
-    VERBOSE = True
-    CACHE_LARGE_FILES = True
-    BUF_SIZE = 50000                                                   # equals 100x 512 blocks
-    WAIT_SD = 0.45                                                     # recommended values: 0.30 - 0.60 seconds depending on the SD Card
-    ROM_SM = 10                              # Flash/SRAM activation pattern bitmap for DCK access (MSB=10) and ROM access (LSB=10)
-    BANK_SM = 195             # This value is for page 12 DCK (MSB=1100), page 3 ROM (LSB=0011). Change as desired to select ROM/DCK image 
-                              # Cart 00 = 128; cart 01 = 160; cart 02 = 192; cart 03 = 224
 
+    global VERBOSE                           # send (or not) status messages back to the TS
+    global CACHE_LARGE_FILES                 # cache large TAPs to the Pico flash
+    global BUF_SIZE                          # Max RAM buffer for TAPs; also defines a large TAP file
+    global WAIT_SD                           # Seconds to wait for switching D0..D2 from SDCard to I/O use
+    global ROM_SM                            # initial value for the ROM StateMachine
+    global BANK_SM                           # initial value for the BANK StateMachine
+
+    try:
+        with open("config.ini", "r") as f:   # We first try to load config values from config.ini file
+            init_values = json.load(f)
+            
+            VERBOSE = init_values["VERBOSE"]
+            CACHE_LARGE_FILES = init_values["CACHE_LARGE_FILES"]
+            BUF_SIZE = init_values["BUF_SIZE"]
+            WAIT_SD = init_values["WAIT_SD"]
+            ROM_SM = init_values["ROM_SM"]
+            BANK_SM = init_values["BANK_SM"]
+            
+    except:                                   # If fails, we load default hard-wired values
+        
+        VERBOSE = True
+        CACHE_LARGE_FILES = False
+        BUF_SIZE = 51200                         # equals 100x 512 blocks
+        WAIT_SD = 3                              # recommended value: 3 seconds. Can be a decimal
+        ROM_SM = 10                              # Flash/SRAM activation pattern bitmap for DCK access (MSB=10) and ROM access (LSB=10)
+        BANK_SM = 196             # This value is for page 12 DCK (MSB=1100) + page 4 ROM (LSB=0100). Change as desired to select ROM/DCK image
+        
     ROM = StateMachine(4, set_ctrl, freq=150_000_000, in_base=Pin(0, Pin.IN), jmp_pin=Pin(26), set_base=Pin(21, Pin.OUT), out_base=Pin(19, Pin.OUT))
     ROM.active(1)
 
@@ -1016,7 +1033,8 @@ def TS2068_IO():                                                        # Main I
     
     SA_funct = {
         "TPI:CD " : CDIR,
-        "TPI:MD " : MDIR, 
+        "TPI:MD " : MDIR,
+        "TPI:RM " : RMDIR, 
         "TPI:CLOSE": UNMOUNT,
         "TPI:ZX48" : ZX48,
         "TPI:MEMBOOT" : MEMBOOT,
@@ -1044,7 +1062,7 @@ def TS2068_IO():                                                        # Main I
     os.umount("/sd")
     MQ = ACTIVATE_MQ()
     
-    esc = MQ.put
+    wrt = MQ.put
     
     a = time.ticks_us()
     while True:
@@ -1053,14 +1071,14 @@ def TS2068_IO():                                                        # Main I
             
             cur_fname = f_name
             
-            esc(1)
+            wrt(1)
             for i in r1:
                 pre[i] = MQ.get()
                                                                                                       # pre(header)[0] is a command
             if pre[0] == 0 and pre[1] == 0:                                                           # pre[1] specifies which: if 0 -> SAVE   
                 print("SAVE")
                 led.value(1)
-                _thread.start_new_thread(CHK_STATUS, (MQ, ))
+                _thread.start_new_thread(CHK_STATUS, (MQ, 5))
                 SAVE(MQ)
                 lista, files = DIR_FILES()
                 os.umount("/sd")
@@ -1068,11 +1086,8 @@ def TS2068_IO():                                                        # Main I
                 led.value(0)
                 
             elif (pre[0] == 0 or pre[0] == 255) and pre[1] < 10:                                                         # pre[1] 1->LOAD; 2->VERIFY; 3->MERGE
-                
-#                 led.value(0)
                 print("LOAD/VERIFY/MERGE")                                                            # for simplicity if 0 < pre[1] < 10: call LOAD routine 
                 LOAD_TS(MQ, pre)
-#                 led.value(1)
                 
             elif pre[0] == 66 and pre[1] == 5:                                                        # commands are pre[0] == 66. PRINT commands are pre[1] == 5
                 print("PRINT")                                                                        # and dealt with here. The rest with the COMMANDS routine below
@@ -1096,12 +1111,16 @@ def TS2068_IO():                                                        # Main I
                     ACTIVATE_SD()
                     totlen = os.stat(f_name)[6]
                     
-                    if (totlen > BUF_SIZE and CACHE_LARGE_FILES):
-                        CACHE_FILE(f_name)
-                        f_name = "/TMP/TEMP.TAP"
+                    if (totlen > BUF_SIZE):
+                        if CACHE_LARGE_FILES:
+                            CACHE_FILE(f_name)
+                            f_name = "/TMP/TEMP.TAP"
+                            GET_FULL_BUF()
+                        else:                        
+                            GET_NXT_BUF()
+                    else:
+                        GET_FULL_BUF()
                         
-                    GET_CUR_BUF()
-                    
                     try:
                         os.umount("/sd")
                     except:
@@ -1165,11 +1184,11 @@ def ZX48_IO():                                                              # Ma
             a = MQ.get()
             
             if a == 76:                                                    # ASCII 'L' - for LOAD
-#                 _thread.start_new_thread(CHK_STATUS, (MQ, ))
+#                 _thread.start_new_thread(CHK_STATUS, (MQ, 5))
                 LOAD_ZX(MQ)
                 
             elif a == 83:                                                  # ASCII 'S' - for SAVE
-                _thread.start_new_thread(CHK_STATUS, (MQ, ))
+                _thread.start_new_thread(CHK_STATUS, (MQ, 5))
                 SAVE_ZX(MQ)
                 print("Finished ZX SAVE")
                       
@@ -1198,7 +1217,6 @@ def ZX48_IO():                                                              # Ma
                 led.value(1)
             else:
                 led.value(0)
-                gc.collect()
                 a = time.ticks_us()
 
 @micropython.native
@@ -1208,6 +1226,9 @@ def DIR_FILES():                                                         # Get a
     lista = ""
     header = ""
     
+    ext = ['TAP', 'TZX']                       # please add all extensions to be filtered 
+    starts = ['.']                             # please add all first characters to be filtered
+    
     for dirs in os.ilistdir():
 
         if dirs[1] == 16384:
@@ -1216,7 +1237,11 @@ def DIR_FILES():                                                         # Get a
     i = 0
     for archs in os.ilistdir():
         if archs[1] == 32768:
-            nom = "%-22s" % archs[0]
+            if (archs[0][-3:].upper() not in ext) or (archs[0][0] in starts):
+                continue
+            
+            nom = "%03d" % i
+            nom = nom + '-' + "%-18s" % archs[0]
             nom = nom[:22]
             size = int(archs[3])
             if size >= 1024:
@@ -1248,7 +1273,7 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
     
     zx48 = False
     
-    esc = MQ.put
+    wrt = MQ.put
     cmd = bytearray(100)
     
     load_cmd = pre[1]
@@ -1258,8 +1283,8 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
     long = pre[7] + 256*pre[8] + 3
     rl = range(long)
     
-    esc(64)
-    esc(1)
+    wrt(64)
+    wrt(1)
     
     for l in rl:
         cmd[l] = MQ.get()
@@ -1275,10 +1300,21 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
             EXEC(MQ, lista)
             MQ = ACTIVATE_MQ()
             
-        elif cmd_exec in  EXT_LD_funct:
-            EXEC = EXT_LD_funct[cmd_exec]
-            EXEC(MQ)
-            
+#         elif cmd_exec in  EXT_LD_funct:
+#             EXEC = EXT_LD_funct[cmd_exec]
+#             EXEC(MQ)
+        elif rest_cmd[0] == '*':
+            try:
+                index = int(rest_cmd[1:])
+            except:
+                index = 1000
+            print("Index: " + str(index))    
+            if files[index]:
+                SEND_MSG(MQ, "Mounting file: " + files[index], "", 1)
+                f_name = cur_path + "/" + files[index]
+            else:
+                SEND_MSG(MQ, "Index mount error: " + str(index), "", 3)
+
         elif rest_cmd in files:
             SEND_MSG(MQ, "Mounting file: ", rest_cmd, 1)
             f_name = cur_path + "/" + rest_cmd
@@ -1295,9 +1331,9 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
             EXEC = SA_funct[cmd_exec]
             lista, files, zx48 = EXEC(MQ, ROM, BANK, pre, cmd, lista, files)
             
-        elif cmd_exec in  EXT_SA_funct:
-            EXEC = EXT_SA_funct[cmd_exec]
-            EXEC(MQ)
+#         elif cmd_exec in  EXT_SA_funct:
+#             EXEC = EXT_SA_funct[cmd_exec]
+#             EXEC(MQ)
             
         else:
             SEND_MSG(MQ, "81 - Unrecognized command: ", cmd_exec, 5)
@@ -1311,7 +1347,6 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
     print("Exiting CMD processing", MQ.tx_fifo(), MQ.rx_fifo())
     
     return zx48, lista, files
-
 
 
 
