@@ -1,7 +1,10 @@
-import gc
 import time, utime
 
-from machine import Pin
+from gc import mem_free, collect
+from machine import freq, Pin
+
+from TS.TPI_backend_RC5 import TS2068_IO
+
 
 U6_EN = Pin(12, Pin.OUT, Pin.PULL_UP)
 WAIT = Pin(14, Pin.OUT, Pin.PULL_DOWN)
@@ -28,4 +31,14 @@ for f in range(6):
     utime.sleep(.1)
 
 led.value(0)
+
+freq(270_000_000)
+print(freq())
+
+while True:
+    
+    collect()
+    print("Free mem at start: " + str(mem_free()))
+    
+    TS2068_IO()
 
