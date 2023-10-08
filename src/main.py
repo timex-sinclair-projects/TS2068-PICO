@@ -41,4 +41,3 @@ while True:
     print("Free mem at start: " + str(mem_free()))
     
     TS2068_IO()
-

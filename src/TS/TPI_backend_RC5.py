@@ -105,7 +105,6 @@ def blinkfast():
         led.toggle()
         utime.sleep(.05)
 
-
 def LD_NOT_IMP(MQ: StateMachine, lista):                                              # Command not implemented
     
     SEND_MSG(MQ, "CMD OK but not yet implemented", "", 4)
@@ -191,7 +190,7 @@ def UNMOUNT(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, l
     cur_buf = []
     f_name = []
     
-    gc.collect()
+#     gc.collect()
             
     return lista, files, False
 
@@ -346,7 +345,7 @@ def SEND_MSG2(MQ: StateMachine, msg, st: bytes):                       # Sends a
     wrt = MQ.put
     r = range(640)
     
-    scroll = "press N to stop                "
+    scroll = "press N to stop: "
     
     wrt(64)
     wrt(134)
@@ -359,7 +358,7 @@ def SEND_MSG2(MQ: StateMachine, msg, st: bytes):                       # Sends a
         
         dead = False
 #         _thread.start_new_thread(CHK_STATUS, (MQ, 5))
-    
+        wrt(13)
         for i in r:
             wrt(msg[i])
         for m in scroll:
@@ -407,10 +406,10 @@ def ACTIVATE_MQ():
 
 def ACTIVATE_SD():
     
-    U3_CS       = Pin(28, Pin.OUT, Pin.PULL_UP)
-    D0          = Pin(2,  Pin.IN, Pin.PULL_UP)
-    D1          = Pin(3,  Pin.IN, Pin.PULL_UP)
-    D2          = Pin(4,  Pin.IN, Pin.PULL_UP)
+    U3_CS       = Pin(28, Pin.OUT)
+    D0          = Pin(2,  Pin.IN)
+    D1          = Pin(3,  Pin.IN)
+    D2          = Pin(4,  Pin.IN)
 
     spi = SPI(0, sck=D0, mosi=D1, miso=D2)
     sd = SDCard(spi, U3_CS)
@@ -599,7 +598,7 @@ def CACHE_FILE(filename):
                 else:
                     break
     dead = True
-    gc.collect()
+#     gc.collect()
     
     return
 
@@ -693,7 +692,7 @@ def SAVE_TS(MQ: StateMachine):                                                  
     hdr = []
     blk = []
     
-    gc.collect()
+#     gc.collect()
     
     while(MQ.tx_fifo() != 0):
         pass
@@ -769,7 +768,7 @@ def SAVE_ZX(MQ: StateMachine):                                               # Z
         
     hdr = []
     blk = []
-    gc.collect()    
+#     gc.collect()    
     
     while(MQ.tx_fifo() != 0):
         pass
@@ -791,9 +790,8 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     global WAIT_SD
     
     led = Pin(25, Pin.OUT)
+    led.value(1)
     
-    dead = False
-    _thread.start_new_thread(CHK_STATUS, (MQ, 10))                                          
 #     print("Long bloque: ", len(cur_buf[0]), len(cur_buf))
     
     totbytes = 0
@@ -802,13 +800,13 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     status = 1
     
     wrt = MQ.put
-    
     totbytes = len(cur_buf[0]) + 2
-    
     wrt(64)
     
-    led.value(1)
     if cur_buf:
+        dead = False
+        _thread.start_new_thread(CHK_STATUS, (MQ, 10))
+        
         for el in cur_buf[0]:
             wrt(el)
             
@@ -816,25 +814,26 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
                 print("LOAD failed!")
                 dead = True
                 return
-            
+        dead = True
+        
 #     while(MQ.tx_fifo() != 0):
 #         pass
-#             
+            
         blq_t = MQ.get()
         crc = MQ.get()
             
         ant = pre[0]
-            
         del cur_buf[0]
     
-    if not cur_buf:
+    if not cur_buf and offset < totlen:
         if (CACHE_LARGE_FILES):
             GET_FULL_BUF()
+            
         else:
             ACTIVATE_SD()
             GET_NXT_BUF()
             utime.sleep(WAIT_SD)
-            ACTIVATE_MQ()
+            MQ = ACTIVATE_MQ()
             
     msg = str(totbytes) + " bytes loaded OK"
     SEND_MSG(MQ, msg, "", 1)
@@ -901,7 +900,7 @@ def LOAD_ZX(MQ:StateMachine):                                              # ZX 
         print("Buffer ZX REG:", MQ.get())                  # Related to the previous; consumes unused characters  
         
     cur_buf = []
-    gc.collect()
+#     gc.collect()
 #     print(gc.mem_free())
         
     print("Finished LOAD successfully", MQ.tx_fifo(), MQ.rx_fifo())
@@ -1110,6 +1109,7 @@ def TS2068_IO():                                                        # Main I
                     
                     ACTIVATE_SD()
                     totlen = os.stat(f_name)[6]
+                    gc.collect()
                     
                     if (totlen > BUF_SIZE):
                         if CACHE_LARGE_FILES:
@@ -1194,7 +1194,7 @@ def ZX48_IO():                                                              # Ma
                       
             elif a == 100:                                                  # ASCII 'X' - for EXIT. David, change this to whatever you thing suits better
                 print("Ending ZX mode")
-                gc.collect()
+#                 gc.collect()
                 print("Free mem: " + str(gc.mem_free()))
                 break
             

@@ -27,6 +27,8 @@ def SEND_MSG(MQ: StateMachine, msg, msg1, st: bytes):                           
     return
 
 
+
+
 EXT_LD_funct = {
     
     "TPI:EXTCMD" : EXT_CMD,
@@ -36,3 +38,5 @@ EXT_SA_funct = {
     
     "TPI:EXTCMD" : EXT_CMD,
     }
+
+
