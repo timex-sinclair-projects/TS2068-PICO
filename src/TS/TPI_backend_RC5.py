@@ -1086,6 +1086,8 @@ def TS2068_IO():                                                        # Main I
                 
             elif (pre[0] == 0 or pre[0] == 255) and pre[1] < 10:                                                         # pre[1] 1->LOAD; 2->VERIFY; 3->MERGE
                 print("LOAD/VERIFY/MERGE")                                                            # for simplicity if 0 < pre[1] < 10: call LOAD routine 
+                #tempstr = str(pre, encoding="ubinascii")
+                print(pre)
                 LOAD_TS(MQ, pre)
                 
             elif pre[0] == 66 and pre[1] == 5:                                                        # commands are pre[0] == 66. PRINT commands are pre[1] == 5
@@ -1308,17 +1310,22 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
                 index = int(rest_cmd[1:])
             except:
                 index = 1000
-            print("Index: " + str(index))    
+            print("Index: " + str(index))
+            print(files)
             if files[index]:
+                print("Mounting file: " + cur_path + "/" +files[index], "", 1)
                 SEND_MSG(MQ, "Mounting file: " + files[index], "", 1)
                 f_name = cur_path + "/" + files[index]
             else:
+                print("Index mount error: " + str(index), "", 3)
                 SEND_MSG(MQ, "Index mount error: " + str(index), "", 3)
 
         elif rest_cmd in files:
+            print("Mounting file: ", rest_cmd, 1)
             SEND_MSG(MQ, "Mounting file: ", rest_cmd, 1)
             f_name = cur_path + "/" + rest_cmd
         else:
+            print("Error! File does not exists! ", rest_cmd, 0)
             SEND_MSG(MQ, "Error! File does not exists! ", rest_cmd, 0)
                 
     else:                                                                                    # ...or it's a "SAVE:tpi:..." command
