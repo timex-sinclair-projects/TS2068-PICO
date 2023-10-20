@@ -7,7 +7,7 @@
 |02 | 24.05 | 0010 | 10000h | |
 |03 | 15.09 | 0011 | 18000h | Gus latest version |
 |04 | 25.07 | 0100 | 20000h | | 
-|05 | 08.09 |> 0101 | 28000h|  Gus prev version 
+|05 | 08.09 | 0101 | 28000h|  Gus prev version 
 |06 | Crazy | 0110 | 30000h | DCK |
 |08 | Horace | 1000 | 40000h | DCK |
 |10 | Gyruss | 1010 | 50000h | DCK |
