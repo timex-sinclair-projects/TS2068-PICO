@@ -147,6 +147,17 @@ def SA_NOT_IMP(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd
 
     return lista, files, False
 
+def dir_exists(filename):
+    try:
+        return (os.stat(filename)[0] & 0x4000) != 0
+    except OSError:
+        return False
+        
+def file_exists(filename):
+    try:
+        return (os.stat(filename)[0] & 0x4000) == 0
+    except OSError:
+        return False
 
 def CDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista, files):
     
@@ -154,14 +165,39 @@ def CDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, list
     
     ACTIVATE_SD()
     
-    new_path = cur_path + "/" + cmd[10:]
-    os.chdir(cur_path)
+    potential_new_path = cmd[10:]
+    if potential_new_path == ".." and cur_path.count("/") > 2:
+        # remove the last element from the current path
+        # unless the last element is TAP
+        print("attempt to move up one directory")
+        path_list = list(cur_path.split("/"))       # convert current path to a list
+        path_list.pop(0)  # remove the first element, which is blank
+        path_list.pop()   # remove the last element
+        new_path = "/".join(path_list)
+        
+    elif potential_new_path == "/":
+        # move to the top
+        new_path = "/sd/TAP"
+          
+    elif dir_exists(cur_path + "/" + potential_new_path):
+        # it's a valid path
+        new_path = cur_path + "/" + potential_new_path
+    else:
+        # no changes bc it doesn't meet any of the tests above
+        new_path = cur_path
+    
+    
+    #new_path = cur_path + "/" + cmd[10:]
+    print (cur_path,new_path)
+    #os.chdir(cur_path)
 
-    message = "Changed dir to: "  + cmd[10:]
-    status = 1
+    #message = "Changed dir to: "  + cmd[10:]
+    #status = 1
     
     try:
         os.chdir(new_path)
+        message = "Changed dir to: "  + cmd[10:]
+        status = 1
         gc.collect()
         lista, files = DIR_FILES()
         
@@ -415,8 +451,15 @@ def ACTIVATE_SD():
     sd = SDCard(spi, U3_CS)
     
     try:
+        print(os.stat("/sd"))
+    except:
+        pass
+    
+    try:
         os.mount(sd, "/sd")
     except:
+        print("Error mounting SD")
+        spi = -99
         pass
     
     return spi
