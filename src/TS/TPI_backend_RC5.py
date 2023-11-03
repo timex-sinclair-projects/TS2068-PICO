@@ -787,6 +787,7 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     global cur_buf
     global offset
     global totlen
+    global f_name
     global WAIT_SD
     
     led = Pin(25, Pin.OUT)
@@ -799,43 +800,62 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     crc = 0
     status = 1
     
+    null_hdr = [0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21,
+                0x20, 0x20, 0x16, 0x00, 0x00, 0x80, 0x16, 0x00, 0xA6]
+    
+    null_blk = [0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66,
+                0x69, 0x6C, 0x65, 0x20, 0x6D, 0x6F, 0x75, 0x6E, 0x74, 0x65,
+                0x64, 0x21, 0x0D, 0x6A]
+    
     wrt = MQ.put
-    totbytes = len(cur_buf[0]) + 2
     wrt(64)
     
-    if cur_buf:
-        dead = False
-        _thread.start_new_thread(CHK_STATUS, (MQ, 10))
+    if not cur_buf:
+        f_name = []
+        cur_buf.append(null_hdr)
+        cur_buf.append(null_blk)
+
+    totbytes = len(cur_buf[0]) + 2
+    
+    dead = False
+    _thread.start_new_thread(CHK_STATUS, (MQ, 10))
+    
+    for el in cur_buf[0]:
+        wrt(el)
         
-        for el in cur_buf[0]:
-            wrt(el)
-            
-            if kill:
-                print("LOAD failed!")
-                dead = True
-                return
-        dead = True
+        if kill:
+            print("LOAD failed!")
+            dead = True
+            return
         
+    dead = True
+    
 #     while(MQ.tx_fifo() != 0):
 #         pass
-            
-        blq_t = MQ.get()
-        crc = MQ.get()
-            
-        ant = pre[0]
-        del cur_buf[0]
+        
+    blq_t = MQ.get()
+    crc = MQ.get()
+        
+    ant = pre[0]
+    del cur_buf[0]
     
-    if not cur_buf and offset < totlen:
-        if (CACHE_LARGE_FILES):
-            GET_FULL_BUF()
-            
-        else:
-            ACTIVATE_SD()
-            GET_NXT_BUF()
-            MQ = ACTIVATE_MQ()
-            utime.sleep(WAIT_SD)
-            
-    msg = str(totbytes) + " bytes loaded OK"
+    if f_name:
+        if not cur_buf and offset < totlen:
+            if (CACHE_LARGE_FILES):
+                GET_FULL_BUF()
+                
+            else:
+                ACTIVATE_SD()
+                GET_NXT_BUF()
+                MQ = ACTIVATE_MQ()
+                utime.sleep(WAIT_SD)
+        
+        msg = str(totbytes) + " bytes loaded OK"
+        
+    else:
+        
+        msg = "No file mounted!"
+        
     SEND_MSG(MQ, msg, "", 1)
 
     dead = True
