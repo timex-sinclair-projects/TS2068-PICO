@@ -137,7 +137,7 @@ def PATH(MQ: StateMachine, lista):
     
     prev_VERBOSE = VERBOSE
     VERBOSE = True
-    SEND_MSG(MQ, "Current working dir is: ", cur_path, 1)
+    SEND_MSG(MQ, "Current working dir is: ", public_path(), 1)
     VERBOSE = prev_VERBOSE
     
 
@@ -158,6 +158,15 @@ def file_exists(filename):
         return (os.stat(filename)[0] & 0x4000) == 0
     except OSError:
         return False
+    
+def public_path():                     # return the public version of the path
+    global cur_path
+    try:
+        cur_path = os.getcwd()
+        return ("/" + cur_path[8:])
+    except OSError:
+        return "OS Error"
+    
 
 def CDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista, files):
     
@@ -169,7 +178,7 @@ def CDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, list
     if potential_new_path == ".." and cur_path.count("/") > 2:
         # remove the last element from the current path
         # unless the last element is TAP
-        print("attempt to move up one directory")
+        #print("attempt to move up one directory")
         path_list = list(cur_path.split("/"))       # convert current path to a list
         path_list.pop(0)  # remove the first element, which is blank
         path_list.pop()   # remove the last element
@@ -188,7 +197,7 @@ def CDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, list
     
     
     #new_path = cur_path + "/" + cmd[10:]
-    print (cur_path,new_path)
+    #print (cur_path,new_path)
     #os.chdir(cur_path)
 
     #message = "Changed dir to: "  + cmd[10:]
@@ -450,10 +459,10 @@ def ACTIVATE_SD():
     spi = SPI(0, sck=D0, mosi=D1, miso=D2)
     sd = SDCard(spi, U3_CS)
     
-    try:
-        print(os.stat("/sd"))
-    except:
-        pass
+#     try:
+#         print(os.stat("/sd"))
+#     except:
+#         pass
     
     try:
         os.mount(sd, "/sd")
@@ -1334,7 +1343,7 @@ def DIR_FILES():                                                         # Get a
                 continue
             
             nom = "%03d" % i
-            nom = nom + '-' + "%-18s" % archs[0]
+            nom = nom + ' ' + "%-18s" % archs[0]
             nom = nom[:22]
             size = int(archs[3])
             if size >= 1024:
@@ -1346,7 +1355,8 @@ def DIR_FILES():                                                         # Get a
             files.append(archs[0])
             i += 1
             
-    header = "Path:" + os.getcwd()
+    #header = "Path:" + os.getcwd()
+    header = "Path:" + public_path()
     header = header[:32]
     header = "%-32s" % (header)
     header += "%-22s" % "File Name" + "%-10s" % "    Size"  
