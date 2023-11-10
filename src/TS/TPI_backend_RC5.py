@@ -137,7 +137,7 @@ def PATH(MQ: StateMachine, lista):
     
     prev_VERBOSE = VERBOSE
     VERBOSE = True
-    SEND_MSG(MQ, "Current working dir is: ", public_path(), 1)
+    SEND_MSG(MQ, "Current working dir is: ", cur_path, 1)
     VERBOSE = prev_VERBOSE
     
 
@@ -147,26 +147,6 @@ def SA_NOT_IMP(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd
 
     return lista, files, False
 
-def dir_exists(filename):
-    try:
-        return (os.stat(filename)[0] & 0x4000) != 0
-    except OSError:
-        return False
-        
-def file_exists(filename):
-    try:
-        return (os.stat(filename)[0] & 0x4000) == 0
-    except OSError:
-        return False
-    
-def public_path():                     # return the public version of the path
-    global cur_path
-    try:
-        cur_path = os.getcwd()
-        return ("/" + cur_path[8:])
-    except OSError:
-        return "OS Error"
-    
 
 def CDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista, files):
     
@@ -174,39 +154,14 @@ def CDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, list
     
     ACTIVATE_SD()
     
-    potential_new_path = cmd[10:]
-    if potential_new_path == ".." and cur_path.count("/") > 2:
-        # remove the last element from the current path
-        # unless the last element is TAP
-        #print("attempt to move up one directory")
-        path_list = list(cur_path.split("/"))       # convert current path to a list
-        path_list.pop(0)  # remove the first element, which is blank
-        path_list.pop()   # remove the last element
-        new_path = "/".join(path_list)
-        
-    elif potential_new_path == "/":
-        # move to the top
-        new_path = "/sd/TAP"
-          
-    elif dir_exists(cur_path + "/" + potential_new_path):
-        # it's a valid path
-        new_path = cur_path + "/" + potential_new_path
-    else:
-        # no changes bc it doesn't meet any of the tests above
-        new_path = cur_path
-    
-    
-    #new_path = cur_path + "/" + cmd[10:]
-    #print (cur_path,new_path)
-    #os.chdir(cur_path)
+    new_path = cur_path + "/" + cmd[10:]
+    os.chdir(cur_path)
 
-    #message = "Changed dir to: "  + cmd[10:]
-    #status = 1
+    message = "Changed dir to: "  + cmd[10:]
+    status = 1
     
     try:
         os.chdir(new_path)
-        message = "Changed dir to: "  + cmd[10:]
-        status = 1
         gc.collect()
         lista, files = DIR_FILES()
         
@@ -459,16 +414,9 @@ def ACTIVATE_SD():
     spi = SPI(0, sck=D0, mosi=D1, miso=D2)
     sd = SDCard(spi, U3_CS)
     
-#     try:
-#         print(os.stat("/sd"))
-#     except:
-#         pass
-    
     try:
         os.mount(sd, "/sd")
     except:
-        print("Error mounting SD")
-        spi = -99
         pass
     
     return spi
@@ -839,7 +787,6 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     global cur_buf
     global offset
     global totlen
-    global f_name
     global WAIT_SD
     
     led = Pin(25, Pin.OUT)
@@ -851,91 +798,44 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     blq_t = 0
     crc = 0
     status = 1
-
-    null_hdr = [0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21,
-                0x20, 0x20, 0x16, 0x00, 0x00, 0x80, 0x16, 0x00, 0xA6]
-
-    null_blk = [0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66,
-                0x69, 0x6C, 0x65, 0x20, 0x6D, 0x6F, 0x75, 0x6E, 0x74, 0x65,
-                0x64, 0x21, 0x0D, 0x6A]
     
     wrt = MQ.put
-    #totbytes = len(cur_buf[0]) + 2
+    totbytes = len(cur_buf[0]) + 2
     wrt(64)
     
-#     if cur_buf:
-#         dead = False
-#         _thread.start_new_thread(CHK_STATUS, (MQ, 10))
-
-    if not cur_buf:
-        f_name = []
-        cur_buf.append(null_hdr)
-        cur_buf.append(null_blk)
-
-    totbytes = len(cur_buf[0]) + 2
-
-    dead = False
-    _thread.start_new_thread(CHK_STATUS, (MQ, 10))
-    
-    for el in cur_buf[0]:
-        wrt(el)
-        if kill:
-            print("LOAD failed!")
-            dead = True
-            return
-
-    dead = True
-
-
-#     for el in cur_buf[0]:
-#         wrt(el)
-#         for el in cur_buf[0]:
-#             wrt(el)
-#             
-#             if kill:
-#                 print("LOAD failed!")
-#                 dead = True
-#                 return
-#         dead = True
+    if cur_buf:
+        dead = False
+        _thread.start_new_thread(CHK_STATUS, (MQ, 10))
+        
+        for el in cur_buf[0]:
+            wrt(el)
+            
+            if kill:
+                print("LOAD failed!")
+                dead = True
+                return
+        dead = True
         
 #     while(MQ.tx_fifo() != 0):
 #         pass
-        
-    blq_t = MQ.get()
-    crc = MQ.get()
             
-    ant = pre[0]
-    del cur_buf[0]
+        blq_t = MQ.get()
+        crc = MQ.get()
+            
+        ant = pre[0]
+        del cur_buf[0]
     
-#     if not cur_buf and offset < totlen:
-#         if (CACHE_LARGE_FILES):
-#             GET_FULL_BUF()
-#             
-#         else:
-#             ACTIVATE_SD()
-#             GET_NXT_BUF()
-#             utime.sleep(WAIT_SD)
-#             MQ = ACTIVATE_MQ()
-#             
-#     msg = str(totbytes) + " bytes loaded OK"
-
-    if f_name:
-        if not cur_buf and offset < totlen:
-            if (CACHE_LARGE_FILES):
-                GET_FULL_BUF()
-
-            else:
-                ACTIVATE_SD()
-                GET_NXT_BUF()
-                MQ = ACTIVATE_MQ()
-                utime.sleep(WAIT_SD)
-
-        msg = str(totbytes) + " bytes loaded OK"
-
-    else:
-
-        msg = "No file mounted!"
-
+    if not cur_buf and offset < totlen:
+        if (CACHE_LARGE_FILES):
+            GET_FULL_BUF()
+            
+        else:
+            ACTIVATE_SD()
+            GET_NXT_BUF()
+            utime.sleep(.001)
+            MQ = ACTIVATE_MQ()
+            
+    msg = str(totbytes) + " bytes loaded OK"
     SEND_MSG(MQ, msg, "", 1)
 
     dead = True
@@ -1186,8 +1086,6 @@ def TS2068_IO():                                                        # Main I
                 
             elif (pre[0] == 0 or pre[0] == 255) and pre[1] < 10:                                                         # pre[1] 1->LOAD; 2->VERIFY; 3->MERGE
                 print("LOAD/VERIFY/MERGE")                                                            # for simplicity if 0 < pre[1] < 10: call LOAD routine 
-                #tempstr = str(pre, encoding="ubinascii")
-                print(pre)
                 LOAD_TS(MQ, pre)
                 
             elif pre[0] == 66 and pre[1] == 5:                                                        # commands are pre[0] == 66. PRINT commands are pre[1] == 5
@@ -1343,7 +1241,7 @@ def DIR_FILES():                                                         # Get a
                 continue
             
             nom = "%03d" % i
-            nom = nom + ' ' + "%-18s" % archs[0]
+            nom = nom + '-' + "%-18s" % archs[0]
             nom = nom[:22]
             size = int(archs[3])
             if size >= 1024:
@@ -1355,8 +1253,7 @@ def DIR_FILES():                                                         # Get a
             files.append(archs[0])
             i += 1
             
-    #header = "Path:" + os.getcwd()
-    header = "Path:" + public_path()
+    header = "Path:" + os.getcwd()
     header = header[:32]
     header = "%-32s" % (header)
     header += "%-22s" % "File Name" + "%-10s" % "    Size"  
@@ -1411,22 +1308,17 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
                 index = int(rest_cmd[1:])
             except:
                 index = 1000
-            print("Index: " + str(index))
-            print(files)
+            print("Index: " + str(index))    
             if files[index]:
-                print("Mounting file: " + cur_path + "/" +files[index], "", 1)
                 SEND_MSG(MQ, "Mounting file: " + files[index], "", 1)
                 f_name = cur_path + "/" + files[index]
             else:
-                print("Index mount error: " + str(index), "", 3)
                 SEND_MSG(MQ, "Index mount error: " + str(index), "", 3)
 
         elif rest_cmd in files:
-            print("Mounting file: ", rest_cmd, 1)
             SEND_MSG(MQ, "Mounting file: ", rest_cmd, 1)
             f_name = cur_path + "/" + rest_cmd
         else:
-            print("Error! File does not exists! ", rest_cmd, 0)
             SEND_MSG(MQ, "Error! File does not exists! ", rest_cmd, 0)
                 
     else:                                                                                    # ...or it's a "SAVE:tpi:..." command
