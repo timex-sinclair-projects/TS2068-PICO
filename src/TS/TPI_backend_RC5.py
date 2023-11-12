@@ -7,6 +7,7 @@ import json
 
 from rp2 import StateMachine, asm_pio, PIO
 from machine import Pin, freq, SPI
+from micropython import const
 
 # from TS.TPI_extcmd import *
 from TS.sdcard import *
@@ -1064,34 +1065,47 @@ def TS2068_IO():                                                        # Main I
 # This values should be retrieved from a .ini file in production
 # and saved when modified
 
+    global VERBOSE                              # send (or not) status messages back to the TS
+    global CACHE_LARGE_FILES                    # cache large TAPs to the Pico flash
+    global BUF_SIZE                             # max RAM buffer for TAPs; also defines a large TAP file
+    global WAIT_SD                              # seconds to wait for switching D0..D2 from SDCard to I/O use
+    global ROM_SM                               # selects DOCK/ROM (bits 7-4=10=DOCK, bits 3-0=10=ROM)
+    global BANK_SM                              # selects DOCK/ROM image page (bits 7-4=DOCK, bits 3-0=ROM)
 
+    VERBOSE_DEFAULT = const(True)               # default verbose
+    CACHE_LARGE_FILES_DEFAULT = const(False)    # default don't cache large files
+    BUF_SIZE_DEFAULT = const(51200)             # default 100 x 512 blocks
+    WAIT_SD_DEFAULT = const(3)                  # default recommended value: 3 seconds. Can be a decimal
+    ROM_SM_DEFAULT = const(10)                  # default is ROM access (LSB=10)
+    BANK_SM_DEFAULT = const(12 << 4 | 4)        # default page 12 DOCK (MSB=1100), page 4 ROM (LSB=0100)
 
-    global VERBOSE                           # send (or not) status messages back to the TS
-    global CACHE_LARGE_FILES                 # cache large TAPs to the Pico flash
-    global BUF_SIZE                          # Max RAM buffer for TAPs; also defines a large TAP file
-    global WAIT_SD                           # Seconds to wait for switching D0..D2 from SDCard to I/O use
-    global ROM_SM                            # initial value for the ROM StateMachine
-    global BANK_SM                           # initial value for the BANK StateMachine
+    ROM_PAGE = None                             # override ROM page in BANK_SM
+    DOCK_PAGE = None                            # override DOCK page in BANK_SM
 
     try:
-        with open("config.ini", "r") as f:   # We first try to load config values from config.ini file
+        with open("config.ini", "r") as f:      # We first try to load config values from config.ini file
             init_values = json.load(f)
-            
-            VERBOSE = init_values["VERBOSE"]
-            CACHE_LARGE_FILES = init_values["CACHE_LARGE_FILES"]
-            BUF_SIZE = init_values["BUF_SIZE"]
-            WAIT_SD = init_values["WAIT_SD"]
-            ROM_SM = init_values["ROM_SM"]
-            BANK_SM = init_values["BANK_SM"]
-            
-    except:                                   # If fails, we load default hard-wired values
-        
-        VERBOSE = True
-        CACHE_LARGE_FILES = False
-        BUF_SIZE = 51200                         # equals 100x 512 blocks
-        WAIT_SD = 3                              # recommended value: 3 seconds. Can be a decimal
-        ROM_SM = 10                              # Flash/SRAM activation pattern bitmap for DCK access (MSB=10) and ROM access (LSB=10)
-        BANK_SM = 196             # This value is for page 12 DCK (MSB=1100) + page 4 ROM (LSB=0100). Change as desired to select ROM/DCK image
+
+            VERBOSE = init_values.get("VERBOSE", VERBOSE_DEFAULT)
+            CACHE_LARGE_FILES = init_values.get("CACHE_LARGE_FILES", CACHE_LARGE_FILES_DEFAULT)
+            BUF_SIZE = init_values.get("BUF_SIZE", BUF_SIZE_DEFAULT)
+            WAIT_SD = init_values.get("WAIT_SD", WAIT_SD_DEFAULT)
+            ROM_SM = init_values.get("ROM_SM", ROM_SM_DEFAULT)
+            BANK_SM = init_values.get("BANK_SM", BANK_SM_DEFAULT)
+            ROM_PAGE = init_values.get("ROM_PAGE")
+            DOCK_PAGE = init_values.get("DOCK_PAGE")
+    except:                                     # If fails, we load default hard-wired values
+        VERBOSE = VERBOSE_DEFAULT
+        CACHE_LARGE_FILES = CACHE_LARGE_FILES_DEFAULT
+        BUF_SIZE = BUF_SIZE_DEFAULT
+        WAIT_SD = WAIT_SD_DEFAULT
+        ROM_SM = ROM_SM_DEFAULT
+        BANK_SM = BANK_SM_DEFAULT
+
+    if ROM_PAGE is not None:
+        BANK_SM = (BANK_SM & 0b11110000) | (ROM_PAGE & 0b00001111)
+    if DOCK_PAGE is not None:
+        BANK_SM = (BANK_SM & 0b00001111) | ((DOCK_PAGE & 0b00001111) << 4)
         
     ROM = StateMachine(4, set_ctrl, freq=150_000_000, in_base=Pin(0, Pin.IN), jmp_pin=Pin(26), set_base=Pin(21, Pin.OUT), out_base=Pin(19, Pin.OUT))
     ROM.active(1)
