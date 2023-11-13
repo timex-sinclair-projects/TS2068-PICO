@@ -367,6 +367,14 @@ def MEMBOOT(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, l
         val1 = BANK_SM & 240
         BANK_SM = val1 + par2
         
+        with open("config.ini", "r") as f:
+            init_values = json.load(f)
+            
+        init_values["ROM_SLOT"] = par2
+        
+        with open("config.ini", "w") as f:
+            json.dump(init_values, f)
+        
         ROM.put(ROM_SM)
         BANK.put(BANK_SM)
         
@@ -1282,10 +1290,20 @@ def TS2068_IO():                                                        # Main I
         CACHE_LARGE_FILES = False
         BUF_SIZE = 51200                         # equals 100x 512 blocks
         WAIT_SD = 3                              # recommended value: 3 seconds. Can be a decimal
-        ROM_SM = 10                              # Flash/SRAM activation pattern bitmap for DCK access (MSB=10) and ROM access (LSB=10)
-        ROM_SLOT = 4                             # Slot in Flash for ROM image at startup
-        DCK_SLOT = 12                            # Slot in Flash for DCK image at startup
+        ROM_SM = 14                              # Flash/SRAM activation pattern bitmap for DCK access (MSB=10) and ROM access (LSB=10)
+        ROM_SLOT = 0                             # Slot in Flash for ROM image at startup
+        DCK_SLOT = 1                             # Slot in Flash for DCK image at startup
         
+    if init_values["ROM_SLOT"] != 1:             # If we started with a non-default ROM slot, we use it on this run,
+                                                 # but reverse back to default for next boot (after power-cycle the Pico)
+        init_values["ROM_SLOT"] = 1
+        
+        try:
+            with open("config.ini", "w") as f:
+                json.dump(init_values, f)
+        except:
+            print("Error while updating config.ini!")
+
     ROM = StateMachine(4, set_ctrl, freq=150_000_000, in_base=Pin(0, Pin.IN), jmp_pin=Pin(26), set_base=Pin(21, Pin.OUT), out_base=Pin(19, Pin.OUT))
     ROM.active(1)
 
