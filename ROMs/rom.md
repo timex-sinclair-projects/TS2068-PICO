@@ -1,7 +1,7 @@
 This contains the following ROM/DCK slots structure:
 
 |SLOT	|	OFFSET	|	Description |
-===========================================
+|----|----|----|
 |Slot 0 |	000000-007FFF |	TS-Pico customized Spectrum ROM |
 |Slot 1 | 	008000-00FFFF	| TS-Pico customized TS-2068 ROM |
 |Slot 2 | 	010000-017FFF | Spectrum Diagnostics ROM |
