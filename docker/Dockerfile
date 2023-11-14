@@ -25,5 +25,3 @@ RUN make -C mpy-cross
 # Build MicroPython with submodules
 WORKDIR /micropython/ports/rp2
 RUN make submodules && make clean && make
-
-WORKDIR /micropython/ports/rp2/build-PICO
