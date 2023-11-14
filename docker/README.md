@@ -2,8 +2,6 @@
 
 ## Contents:
 
-```src/```
-
 ```Dockerfile```: Definition file for Docker
 
 ```        src/```
