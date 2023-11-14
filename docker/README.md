@@ -1,4 +1,4 @@
-# Docker files to generate ```firmware.uf2```
+í# Docker files to generate ```firmware.uf2```
 
 ## Contents:
 
@@ -6,7 +6,7 @@
 
 ```Dockerfile```: Definition file for Docker
 
-```        docker/```
+```        src/```
 
 ```          mpconfig.h```: MicroPython header, that contains the customized banner (line # 1765)
 
