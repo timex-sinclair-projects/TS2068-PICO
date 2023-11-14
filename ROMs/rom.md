@@ -11,5 +11,3 @@ This contains the following ROM/DCK slots structure:
 |Slot 10 | 	050000-05FFFF |	Flight Simulator DCK |
 |Slot 12 | 	060000-06FFFF |	Crazy Bugs DCK |
 |Slot 14 | 	070000-07FFFF |	Casino DCK |
-
-The new config.ini takes into account this structure.
