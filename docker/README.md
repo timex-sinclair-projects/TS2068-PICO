@@ -1,4 +1,4 @@
-í# Docker files to generate ```firmware.uf2```
+# Docker files to generate ```firmware.uf2```
 
 ## Contents:
 
