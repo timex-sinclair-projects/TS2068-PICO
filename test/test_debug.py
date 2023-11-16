@@ -13,6 +13,7 @@ from TS.sdcard import *
 def DIR_FILES():                                                         # Get all files and directories from current directory
     
     files = []
+    folders = []
     
     ext = ['TAP', 'TZX']                       # please add all extensions to be filtered 
     starts = ['.']                             # please add all first characters to be filtered
@@ -21,7 +22,10 @@ def DIR_FILES():                                                         # Get a
 
         if dirs[1] == 16384:
             nom = dirs[0][:20]
-            files.append("%-22s" % ("<" + nom + ">") + "%10s" % "0 b")
+            folders.append("%-22s" % ("<" + nom + ">") + "%10s" % "0 b")
+            
+    folders.sort()
+    
     i = 0
     for archs in os.ilistdir():
         if archs[1] == 32768:
@@ -36,6 +40,9 @@ def DIR_FILES():                                                         # Get a
             nom += "%10s" % (size_txt)
             files.append(nom)
             i += 1
+            
+    files.sort()
+    files = folders + files
     
     return files
 
