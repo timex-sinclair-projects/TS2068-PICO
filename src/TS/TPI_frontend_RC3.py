@@ -9,7 +9,7 @@ print(freq())
 while True:
     
     collect()
-    print("Free mem at start: " + str(mem_free()))
+    # print("Free mem at start: " + str(mem_free()))
     
     TS2068_IO()
 
