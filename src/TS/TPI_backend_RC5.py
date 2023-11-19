@@ -570,7 +570,7 @@ def SEND_MSG2(MQ: StateMachine, msg, st: bytes):                       # Sends a
         dead = True
         
         if kill:
-            # print("DIR failed", MQ.tx_fifo(), MQ.rx_fifo())
+            print("DIR failed", MQ.tx_fifo(), MQ.rx_fifo())
             return
             
         wrt(0)
@@ -591,7 +591,7 @@ def SEND_MSG2(MQ: StateMachine, msg, st: bytes):                       # Sends a
         else:
             r = range(672)
             
-#         print(len(msg), MQ.tx_fifo(), MQ.rx_fifo())        
+        print(len(msg), MQ.tx_fifo(), MQ.rx_fifo())        
     
     return
 
@@ -915,7 +915,7 @@ def SAVE_TS(MQ: StateMachine):                                                  
         blk[i] = MQ.get()
     
     if kill:
-#         print("SAVE failed", MQ.tx_fifo(), MQ.rx_fifo())
+        print("SAVE failed", MQ.tx_fifo(), MQ.rx_fifo())
         dead = True
         blk = []
         return
@@ -968,7 +968,7 @@ def SAVE_TS(MQ: StateMachine):                                                  
     while(MQ.tx_fifo() != 0):
         pass
     
-#     print("Finished SAVE TS successfully", MQ.tx_fifo(), MQ.rx_fifo())
+    print("Finished SAVE TS successfully", MQ.tx_fifo(), MQ.rx_fifo())
 
     return 
 
@@ -1001,7 +1001,7 @@ def SAVE_ZX(MQ: StateMachine):                                               # Z
     for i in r2:
         blk[i] = MQ.get()
         if kill:
-#             print("SAVE failed", MQ.tx_fifo(), MQ.rx_fifo())
+            print("SAVE failed", MQ.tx_fifo(), MQ.rx_fifo())
             dead = True
             blk = []
             return
@@ -1049,7 +1049,7 @@ def SAVE_ZX(MQ: StateMachine):                                               # Z
         fff = MQ.get()
 #         print(MQ.get())
         
-#     print("Finished SAVE ZX successfully", MQ.tx_fifo(), MQ.rx_fifo())
+    print("Finished SAVE ZX successfully", MQ.tx_fifo(), MQ.rx_fifo())
 
     return 
 
@@ -1206,7 +1206,7 @@ def LOAD_ZX(MQ:StateMachine):                                              # ZX 
 #     gc.collect()
 #     print(gc.mem_free())
         
-#     print("Finished LOAD successfully", MQ.tx_fifo(), MQ.rx_fifo())
+    print("Finished LOAD successfully", MQ.tx_fifo(), MQ.rx_fifo())
 
     return
 
@@ -1244,7 +1244,7 @@ def PRINT_IO(MQ: StateMachine, pre):                                            
         fff = MQ.get()
 #         print(MQ.get())
         
-#     print(MQ.tx_fifo(), MQ.rx_fifo(), pre)
+    print(MQ.tx_fifo(), MQ.rx_fifo(), pre)
     prn = prn[:pos]
     
     with open("/PRN/0001.txt", "w") as sal:                                           # PRINT output filename is fixed on this version; can be set up
@@ -1469,8 +1469,8 @@ def TS2068_IO():                                                        # Main I
                 for i in range(10):
                     utime.sleep(.1)
                     led.toggle()
-
-#                 print(MQ.tx_fifo(), MQ.rx_fifo())
+                
+                print(MQ.tx_fifo(), MQ.rx_fifo())
                 
             a = time.ticks_us()
                         
@@ -1532,7 +1532,7 @@ def ZX48_IO():                                                              # Ma
                 MQ.active(0)
                 utime.sleep(.01)
                 MQ.active(1)
-#                 print(MQ.tx_fifo(), MQ.rx_fifo())
+                print(MQ.tx_fifo(), MQ.rx_fifo())
 
         else:
             if time.ticks_us() - a < 2_000_000:
@@ -1674,7 +1674,7 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
         fff = MQ.get()
 #         print(MQ.get())
         
-#     print("Exiting CMD processing", MQ.tx_fifo(), MQ.rx_fifo())
+    print("Exiting CMD processing", MQ.tx_fifo(), MQ.rx_fifo())
     
     return zx48, lista, files
 
