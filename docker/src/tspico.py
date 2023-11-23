@@ -137,7 +137,7 @@ def PATH(MQ: StateMachine, lista):                                              
     
     prev_VERBOSE = VERBOSE
     VERBOSE = True
-    SEND_MSG(MQ, "Current working dir is: ", cur_path, 1)
+    SEND_MSG(MQ, "Current working dir is: ", public_path(), 1)
     VERBOSE = prev_VERBOSE
     
 
@@ -207,7 +207,7 @@ def file_exists(filename):
 def public_path():                     # return the public version of the path
     global cur_path
     try:
-        cur_path = os.getcwd()
+        #cur_path = os.getcwd()
         return ("/" + cur_path[8:])
     except OSError:
         return "OS Error"
@@ -553,7 +553,9 @@ def SEND_MSG2(MQ: StateMachine, msg, st: bytes):                       # Sends a
     wrt(st)
     wrt(13)
     
-    print(MQ.get())
+    fff = MQ.get()
+    
+    # print(MQ.get())
     
     while True:
         
@@ -618,13 +620,14 @@ def ACTIVATE_SD():
     try:
         os.mount(sd, "/sd")
     except:
-        print("Error mounting SD")
+#         print("Error mounting SD")
         spi = -99
         pass
     
     return spi
 
 
+@micropython.native
 def CHK_STATUS(MQ: StateMachine, secs):                                      # Watchdog that executes on the second thread, 
                                                                        # and kills the IO routine if needed.
     global kill
@@ -634,7 +637,7 @@ def CHK_STATUS(MQ: StateMachine, secs):                                      # W
     
     kill = False
     
-    print("Starting watchdog...")
+#     print("Starting watchdog...")
     
     secs = secs * 1_000_000
     
@@ -643,7 +646,7 @@ def CHK_STATUS(MQ: StateMachine, secs):                                      # W
         if dead:
             break
     if not dead:
-        print("Abnormal termination. Clearing TX/RX FIFO....")
+#         print("Abnormal termination. Clearing TX/RX FIFO....")
         while not dead:
             MQ.exec("pull (noblock)")
             MQ.exec("set (osr, null)")
@@ -657,7 +660,7 @@ def CHK_STATUS(MQ: StateMachine, secs):                                      # W
             MQ.exec("pull (noblock)")
             MQ.exec("set (osr, null)")
         MQ.active(0)
-        print("TX/RX FIFO successfully cleared. Operation finished")
+#         print("TX/RX FIFO successfully cleared. Operation finished")
         
         for i in range(10):
             utime.sleep(.1)
@@ -665,14 +668,15 @@ def CHK_STATUS(MQ: StateMachine, secs):                                      # W
         
         MQ.active(1)
         
-    else:
-        print("Ending watchdog. Operation ended normally")
+#    else:
+#         print("Ending watchdog. Operation ended normally")
         
     kill = False
     
     return
 
 
+@micropython.native
 def GET_FULL_BUF():
 
     global offset
@@ -699,7 +703,7 @@ def GET_FULL_BUF():
     try:
         arch.readinto(rd_bytes)
     except:
-        print("Read error while reading file!!!")
+#         print("Read error while reading file!!!")
         return
     
     arch.close()
@@ -733,7 +737,7 @@ def GET_FULL_BUF():
         del local_buf[-1]
         offset = offset - 21
         
-    print(offset, totlen, len(local_buf))
+#     print(offset, totlen, len(local_buf))
     del rd_bytes
     gc.collect()
     
@@ -744,6 +748,7 @@ def GET_FULL_BUF():
     return
 
 
+@micropython.native
 def GET_NXT_BUF():
 
     global offset
@@ -799,6 +804,7 @@ def GET_NXT_BUF():
     return
 
 
+@micropython.native
 def CACHE_FILE(filename):
     
     global cur_buf
@@ -829,6 +835,7 @@ def CACHE_FILE(filename):
     return
 
 
+@micropython.native
 def OFF_TABLE():                                                             # Builds an offset table of segments, from the current .TAP file
     
     global offset_tbl
@@ -867,6 +874,7 @@ def OFF_TABLE():                                                             # B
     return
 
 
+@micropython.native
 def SAVE_TS(MQ: StateMachine):                                                           # Implements the SAVE command on the TS side
     
     global kill
@@ -894,7 +902,7 @@ def SAVE_TS(MQ: StateMachine):                                                  
         crc_h = crc_h ^ hdr[i]
         
     if (hdr[i] !=  ant):
-        print("CRC ERROR!!!")
+#         print("CRC ERROR!!!")
         dead = True
         return
         
@@ -965,6 +973,7 @@ def SAVE_TS(MQ: StateMachine):                                                  
     return 
 
 
+@micropython.native
 def SAVE_ZX(MQ: StateMachine):                                               # ZX Spectrum-compatible SAVE routine
     
     global kill
@@ -998,7 +1007,8 @@ def SAVE_ZX(MQ: StateMachine):                                               # Z
             return
 
     while(MQ.rx_fifo() != 0):
-        print(MQ.get())
+        fff = MQ.get()
+        # print(MQ.get())
 
     blk = blk[:long]
     
@@ -1036,13 +1046,15 @@ def SAVE_ZX(MQ: StateMachine):                                               # Z
         pass
     
     while(MQ.rx_fifo() != 0):
-        print(MQ.get())
+        fff = MQ.get()
+#         print(MQ.get())
         
     print("Finished SAVE ZX successfully", MQ.tx_fifo(), MQ.rx_fifo())
 
     return 
 
 
+@micropython.native
 def LOAD_TS(MQ:StateMachine, pre):                                     # Implements the LOAD command on the TS side; regular TAPs 
 
     global cur_buf
@@ -1094,7 +1106,7 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
         wrt(el)
         
         if kill:
-            print("LOAD failed!")
+#             print("LOAD failed!")
             dead = True
             return
         
@@ -1139,6 +1151,7 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     return
 
 
+@micropython.native
 def LOAD_ZX(MQ:StateMachine):                                              # ZX Spectrum-compatible LOAD routine; regular TAPs
 
     global kill
@@ -1163,7 +1176,7 @@ def LOAD_ZX(MQ:StateMachine):                                              # ZX 
 # #             print(MQ.get())                             # WARNING!!!!  THIS REMOVED FOR COMPAT ISSUES E.G. WHITE JAGUAR
 #             cnt_arr -= 1
         if kill:
-            print("LOAD failed!")
+#             print("LOAD failed!")
             dead = True
             return
         led.value(1)
@@ -1186,7 +1199,8 @@ def LOAD_ZX(MQ:StateMachine):                                              # ZX 
             utime.sleep(WAIT_SD)
             
     while(MQ.rx_fifo() != 0):
-        print("Buffer ZX REG:", MQ.get())                  # Related to the previous; consumes unused characters  
+        fff = MQ.get()
+#         print("Buffer ZX REG:", MQ.get())                  # Related to the previous; consumes unused characters  
         
     cur_buf = []
 #     gc.collect()
@@ -1227,7 +1241,8 @@ def PRINT_IO(MQ: StateMachine, pre):                                            
         pass
   
     while (MQ.rx_fifo() != 0):
-        print(MQ.get())
+        fff = MQ.get()
+#         print(MQ.get())
         
     print(MQ.tx_fifo(), MQ.rx_fifo(), pre)
     prn = prn[:pos]
@@ -1293,7 +1308,8 @@ def TS2068_IO():                                                        # Main I
             with open("config.ini", "w") as f:
                 json.dump(init_values, f)
         except:
-            print("Error while updating config.ini!")
+            pass
+#             print("Error while updating config.ini!")
 
     ROM = StateMachine(4, set_ctrl, freq=150_000_000, in_base=Pin(0, Pin.IN), jmp_pin=Pin(26), set_base=Pin(21, Pin.OUT), out_base=Pin(19, Pin.OUT))
     ROM.active(1)
@@ -1383,7 +1399,7 @@ def TS2068_IO():                                                        # Main I
                 pre[i] = MQ.get()
                                                                                                       # pre(header)[0] is a command
             if pre[0] == 0 and pre[1] == 0:                                                           # pre[1] specifies which: if 0 -> SAVE   
-                print("SAVE")
+#                 print("SAVE")
                 led.value(1)
                 _thread.start_new_thread(CHK_STATUS, (MQ, 5))
                 SAVE(MQ)
@@ -1393,16 +1409,16 @@ def TS2068_IO():                                                        # Main I
                 led.value(0)
                 
             elif (pre[0] == 0 or pre[0] == 255) and pre[1] < 10:                                                         # pre[1] 1->LOAD; 2->VERIFY; 3->MERGE
-                print("LOAD/VERIFY/MERGE")                                                            # for simplicity if 0 < pre[1] < 10: call LOAD routine 
+#                 print("LOAD/VERIFY/MERGE")                                                            # for simplicity if 0 < pre[1] < 10: call LOAD routine 
                 LOAD_TS(MQ, pre)
                 
             elif pre[0] == 66 and pre[1] == 5:                                                        # commands are pre[0] == 66. PRINT commands are pre[1] == 5
-                print("PRINT")                                                                        # and dealt with here. The rest with the COMMANDS routine below
+#                 print("PRINT")                                                                        # and dealt with here. The rest with the COMMANDS routine below
                 PRINT_IO(MQ, pre)
                 lista, files = DIR_FILES()
                 
             elif pre[0] == 66:
-                print("COMMAND")
+#                 print("COMMAND")
                 zx48, lista, files = PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct)
                     
                 if zx48:
@@ -1437,10 +1453,10 @@ def TS2068_IO():                                                        # Main I
                     
                     MQ = ACTIVATE_MQ()
                     
-                    print("File " + f_name + " mounted correctly")
+#                     print("File " + f_name + " mounted correctly")
                     
             else:
-                print("Unrecognized command", pre)
+#                 print("Unrecognized command", pre)
                 while MQ.rx_fifo() != 0:
                     MQ.get()
                 while MQ.tx_fifo() != 0:
@@ -1453,7 +1469,7 @@ def TS2068_IO():                                                        # Main I
                 for i in range(10):
                     utime.sleep(.1)
                     led.toggle()
-
+                
                 print(MQ.tx_fifo(), MQ.rx_fifo())
                 
             a = time.ticks_us()
@@ -1484,7 +1500,7 @@ def ZX48_IO():                                                              # Ma
     
     a = time.ticks_us()
     
-    print("Starting ZX Mode")
+#     print("Starting ZX Mode")
     while True:
         
         if (MQ.rx_fifo()) != 0:
@@ -1498,16 +1514,16 @@ def ZX48_IO():                                                              # Ma
             elif a == 83:                                                  # ASCII 'S' - for SAVE
                 _thread.start_new_thread(CHK_STATUS, (MQ, 5))
                 SAVE_ZX(MQ)
-                print("Finished ZX SAVE")
+#                 print("Finished ZX SAVE")
                       
             elif a == 100:                                                  # ASCII 'X' - for EXIT. David, change this to whatever you thing suits better
-                print("Ending ZX mode")
+#                 print("Ending ZX mode")
 #                 gc.collect()
-                print("Free mem: " + str(gc.mem_free()))
+#                 print("Free mem: " + str(gc.mem_free()))
                 break
             
             else:
-                print("Unrecognized command")
+#                 print("Unrecognized command")
                 while MQ.rx_fifo() != 0:
                     MQ.get()
                 while MQ.tx_fifo() != 0:
@@ -1527,7 +1543,7 @@ def ZX48_IO():                                                              # Ma
                 led.value(0)
                 a = time.ticks_us()
 
-
+@micropython.native
 def DIR_FILES():                                                         # Get all files and directories from current directory
     
     files = []
@@ -1573,6 +1589,7 @@ def DIR_FILES():                                                         # Get a
     return lista, files
 
 
+@micropython.native
 def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):             # Processes a command sent by the TS on the TS Pico, and returns 
                                                                                    # a boolean for Spectrum mode, a filename, and updated 
     global dead                                                                    # files[] and lista[] arrays
@@ -1598,7 +1615,7 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
     
     cmd = cmd[:long].decode()
     cmd_exec = cmd[3:].upper()
-    print(cmd_exec)
+#     print(cmd_exec)
     rest_cmd = cmd[7:]
     
     if load_cmd:                                                                   # Is it a "LOAD:tpi:..." command.....?
@@ -1615,22 +1632,22 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
                 index = int(rest_cmd[1:])
             except:
                 index = 1000
-            print("Index: " + str(index))
-            print(files)
+#             print("Index: " + str(index))
+#             print(files)
             if files[index]:
-                print("Mounting file: " + cur_path + "/" +files[index], "", 1)
+#                 print("Mounting file: " + cur_path + "/" +files[index], "", 1)
                 SEND_MSG(MQ, "Mounting file: " + files[index], "", 1)
                 f_name = cur_path + "/" + files[index]
             else:
-                print("Index mount error: " + str(index), "", 3)
+#                 print("Index mount error: " + str(index), "", 3)
                 SEND_MSG(MQ, "Index mount error: " + str(index), "", 3)
 
         elif rest_cmd in files:
-            print("Mounting file: ", rest_cmd, 1)
+#             print("Mounting file: ", rest_cmd, 1)
             SEND_MSG(MQ, "Mounting file: ", rest_cmd, 1)
             f_name = cur_path + "/" + rest_cmd
         else:
-            print("Error! File does not exists! ", rest_cmd, 0)
+#             print("Error! File does not exists! ", rest_cmd, 0)
             SEND_MSG(MQ, "Error! File does not exists! ", rest_cmd, 0)
                 
     else:                                                                                    # ...or it's a "SAVE:tpi:..." command
@@ -1654,11 +1671,11 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
         pass
     
     while MQ.rx_fifo() != 0:
-        print(MQ.get())
+        fff = MQ.get()
+#         print(MQ.get())
         
     print("Exiting CMD processing", MQ.tx_fifo(), MQ.rx_fifo())
     
     return zx48, lista, files
-
 
 
