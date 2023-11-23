@@ -1,3 +1,11 @@
+#############
+# CHANGELOG #
+#############
+
+# Cleared TMP directory on the Pico Flash at startup (lines 1359, 1360)
+# option for sorting DIR (lines 1582-1587)
+
+
 import utime
 import _thread
 import time
@@ -1269,8 +1277,6 @@ def TS2068_IO():                                                        # Main I
 # This values should be retrieved from a .ini file in production
 # and saved when modified
 
-
-
     global VERBOSE                           # send (or not) status messages back to the TS
     global CACHE_LARGE_FILES                 # cache large TAPs to the Pico flash
     global BUF_SIZE                          # Max RAM buffer for TAPs; also defines a large TAP file
@@ -1334,6 +1340,14 @@ def TS2068_IO():                                                        # Main I
     files = []
     offset_tbl = []
     tap_idx = 0
+    
+    os.chdir('TMP')
+    
+    for file in os.ilistdir():
+        if file[1] == 32768:
+            os.remove(file[0])
+    
+    os.chdir('/')
     
     lista = ""
     cur_path = '/sd/TAP'
@@ -1553,13 +1567,19 @@ def DIR_FILES():                                                         # Get a
     ext = ['TAP', 'TZX']                       # please add all extensions to be filtered 
     starts = ['.']                             # please add all first characters to be filtered
     
-    for dirs in os.ilistdir():
-
+    ordered = True
+    
+    if ordered:
+        listing = sorted(os.ilistdir(), key=lambda fname: fname[0].lower())
+    else:
+        listing = [item for item in os.ilistdir()]
+    
+    for dirs in listing:
         if dirs[1] == 16384:
             nom = dirs[0][:20]
             lista += "%-22s" % ("<" + nom + ">") + "%10s" % "0 b"
     i = 0
-    for archs in os.ilistdir():
+    for archs in listing:
         if archs[1] == 32768:
             if (archs[0][-3:].upper() not in ext) or (archs[0][0] in starts):
                 continue
