@@ -1,3 +1,11 @@
+#############
+# CHANGELOG #
+#############
+
+# Cleared TMP directory on the Pico Flash at startup (lines 1359, 1360)
+# option for sorting DIR (lines 1582-1587)
+
+
 import utime
 import _thread
 import time
@@ -627,7 +635,6 @@ def ACTIVATE_SD():
     return spi
 
 
-@micropython.native
 def CHK_STATUS(MQ: StateMachine, secs):                                      # Watchdog that executes on the second thread, 
                                                                        # and kills the IO routine if needed.
     global kill
@@ -676,7 +683,6 @@ def CHK_STATUS(MQ: StateMachine, secs):                                      # W
     return
 
 
-@micropython.native
 def GET_FULL_BUF():
 
     global offset
@@ -748,7 +754,6 @@ def GET_FULL_BUF():
     return
 
 
-@micropython.native
 def GET_NXT_BUF():
 
     global offset
@@ -804,7 +809,6 @@ def GET_NXT_BUF():
     return
 
 
-@micropython.native
 def CACHE_FILE(filename):
     
     global cur_buf
@@ -835,7 +839,6 @@ def CACHE_FILE(filename):
     return
 
 
-@micropython.native
 def OFF_TABLE():                                                             # Builds an offset table of segments, from the current .TAP file
     
     global offset_tbl
@@ -874,7 +877,6 @@ def OFF_TABLE():                                                             # B
     return
 
 
-@micropython.native
 def SAVE_TS(MQ: StateMachine):                                                           # Implements the SAVE command on the TS side
     
     global kill
@@ -973,7 +975,6 @@ def SAVE_TS(MQ: StateMachine):                                                  
     return 
 
 
-@micropython.native
 def SAVE_ZX(MQ: StateMachine):                                               # ZX Spectrum-compatible SAVE routine
     
     global kill
@@ -1054,7 +1055,6 @@ def SAVE_ZX(MQ: StateMachine):                                               # Z
     return 
 
 
-@micropython.native
 def LOAD_TS(MQ:StateMachine, pre):                                     # Implements the LOAD command on the TS side; regular TAPs 
 
     global cur_buf
@@ -1151,7 +1151,6 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     return
 
 
-@micropython.native
 def LOAD_ZX(MQ:StateMachine):                                              # ZX Spectrum-compatible LOAD routine; regular TAPs
 
     global kill
@@ -1269,8 +1268,6 @@ def TS2068_IO():                                                        # Main I
 # This values should be retrieved from a .ini file in production
 # and saved when modified
 
-
-
     global VERBOSE                           # send (or not) status messages back to the TS
     global CACHE_LARGE_FILES                 # cache large TAPs to the Pico flash
     global BUF_SIZE                          # Max RAM buffer for TAPs; also defines a large TAP file
@@ -1334,6 +1331,14 @@ def TS2068_IO():                                                        # Main I
     files = []
     offset_tbl = []
     tap_idx = 0
+    
+    os.chdir('TMP')
+    
+    for file in os.ilistdir():
+        if file[1] == 32768:
+            os.remove(file[0])
+    
+    os.chdir('/')
     
     lista = ""
     cur_path = '/sd/TAP'
@@ -1543,7 +1548,7 @@ def ZX48_IO():                                                              # Ma
                 led.value(0)
                 a = time.ticks_us()
 
-@micropython.native
+
 def DIR_FILES():                                                         # Get all files and directories from current directory
     
     files = []
@@ -1553,13 +1558,19 @@ def DIR_FILES():                                                         # Get a
     ext = ['TAP', 'TZX']                       # please add all extensions to be filtered 
     starts = ['.']                             # please add all first characters to be filtered
     
-    for dirs in os.ilistdir():
-
+    ordered = True
+    
+    if ordered:
+        listing = sorted(os.ilistdir(), key=lambda fname: fname[0].lower())
+    else:
+        listing = [item for item in os.ilistdir()]
+    
+    for dirs in listing:
         if dirs[1] == 16384:
             nom = dirs[0][:20]
             lista += "%-22s" % ("<" + nom + ">") + "%10s" % "0 b"
     i = 0
-    for archs in os.ilistdir():
+    for archs in listing:
         if archs[1] == 32768:
             if (archs[0][-3:].upper() not in ext) or (archs[0][0] in starts):
                 continue
@@ -1589,7 +1600,6 @@ def DIR_FILES():                                                         # Get a
     return lista, files
 
 
-@micropython.native
 def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):             # Processes a command sent by the TS on the TS Pico, and returns 
                                                                                    # a boolean for Spectrum mode, a filename, and updated 
     global dead                                                                    # files[] and lista[] arrays
