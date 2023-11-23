@@ -627,7 +627,6 @@ def ACTIVATE_SD():
     return spi
 
 
-
 def CHK_STATUS(MQ: StateMachine, secs):                                      # Watchdog that executes on the second thread, 
                                                                        # and kills the IO routine if needed.
     global kill
