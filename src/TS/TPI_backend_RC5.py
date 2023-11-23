@@ -635,7 +635,6 @@ def ACTIVATE_SD():
     return spi
 
 
-@micropython.native
 def CHK_STATUS(MQ: StateMachine, secs):                                      # Watchdog that executes on the second thread, 
                                                                        # and kills the IO routine if needed.
     global kill
@@ -684,7 +683,6 @@ def CHK_STATUS(MQ: StateMachine, secs):                                      # W
     return
 
 
-@micropython.native
 def GET_FULL_BUF():
 
     global offset
@@ -756,7 +754,6 @@ def GET_FULL_BUF():
     return
 
 
-@micropython.native
 def GET_NXT_BUF():
 
     global offset
@@ -812,7 +809,6 @@ def GET_NXT_BUF():
     return
 
 
-@micropython.native
 def CACHE_FILE(filename):
     
     global cur_buf
@@ -843,7 +839,6 @@ def CACHE_FILE(filename):
     return
 
 
-@micropython.native
 def OFF_TABLE():                                                             # Builds an offset table of segments, from the current .TAP file
     
     global offset_tbl
@@ -882,7 +877,6 @@ def OFF_TABLE():                                                             # B
     return
 
 
-@micropython.native
 def SAVE_TS(MQ: StateMachine):                                                           # Implements the SAVE command on the TS side
     
     global kill
@@ -981,7 +975,6 @@ def SAVE_TS(MQ: StateMachine):                                                  
     return 
 
 
-@micropython.native
 def SAVE_ZX(MQ: StateMachine):                                               # ZX Spectrum-compatible SAVE routine
     
     global kill
@@ -1062,7 +1055,6 @@ def SAVE_ZX(MQ: StateMachine):                                               # Z
     return 
 
 
-@micropython.native
 def LOAD_TS(MQ:StateMachine, pre):                                     # Implements the LOAD command on the TS side; regular TAPs 
 
     global cur_buf
@@ -1159,7 +1151,6 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     return
 
 
-@micropython.native
 def LOAD_ZX(MQ:StateMachine):                                              # ZX Spectrum-compatible LOAD routine; regular TAPs
 
     global kill
@@ -1557,7 +1548,7 @@ def ZX48_IO():                                                              # Ma
                 led.value(0)
                 a = time.ticks_us()
 
-@micropython.native
+
 def DIR_FILES():                                                         # Get all files and directories from current directory
     
     files = []
@@ -1609,7 +1600,6 @@ def DIR_FILES():                                                         # Get a
     return lista, files
 
 
-@micropython.native
 def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):             # Processes a command sent by the TS on the TS Pico, and returns 
                                                                                    # a boolean for Spectrum mode, a filename, and updated 
     global dead                                                                    # files[] and lista[] arrays
