@@ -26,7 +26,6 @@ def DIR_FILES():                                                         # Get a
             
     folders.sort()
     
-    i = 0
     for archs in os.ilistdir():
         if archs[1] == 32768:
             
@@ -39,9 +38,12 @@ def DIR_FILES():                                                         # Get a
                 size_txt = str(size) + " b"
             nom += "%10s" % (size_txt)
             files.append(nom)
-            i += 1
             
     files.sort()
+    
+    for i in range(len(files)):
+        files[i] = ("%03d" % i) + " " + files[i]
+        
     files = folders + files
     
     return files
