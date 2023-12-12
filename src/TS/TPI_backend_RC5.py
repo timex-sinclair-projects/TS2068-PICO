@@ -2,9 +2,9 @@
 # CHANGELOG #
 #############
 
-# - BIG NEWS: Implement Flash update
-# - Cleared TMP directory on the Pico Flash at startup (lines 1814, 1819)
-# - Option for sorting DIR (lines 1791-1796)
+# - BIG NEWS: Implement Flash update, both to the SRAM and/or the Flash memory
+# - Cleared TMP directory on the Pico Flash at startup (lines 1582-1586)
+# - Option for sorting DIR (lines lines 1814, 1819)
 # - Added new function FILL_BUF common to to REW, FWD, LOAD_TS and LOAD_ZX. Reworked all buffers fillings
 # - Added logging function to 'activity.log' w/ 4 levels: INFO, WARNING, ERROR and FATAL ERROR
 # - LOAD routine now validates block type, to avoid error on LOAD "" CODE for a BASIC pgm for instance
@@ -152,7 +152,7 @@ def SAVE_LOG():                                                                 
 
 def LOG(msg):                                                                    # Adds a timestamped new entry to log_entries
     
-    return
+    return                                                                       # Remove this in production, to allow actual logging
 
     global log_entries
     
@@ -1044,8 +1044,6 @@ def MOUNT_FILE():                                                               
     
     ACTIVATE_SD()
     totlen = os.stat(f_name)[6]
-
-    OFF_TABLE()
     
     if f_name[-4:].upper() == ".DCK":
         DCK_IMAGE()
@@ -1053,7 +1051,7 @@ def MOUNT_FILE():                                                               
         MQ = ACTIVATE_MQ()
         
         tmp_fname = f_name
-        f_name = "/TS/dck2flash.tap"                                 # This is a special 'seudo' TAP that contains the Flash write pgm
+        f_name = "/TS/dckupdate.tap"                                 # This is a special 'seudo' TAP that contains the Flash write pgm
         totlen = os.stat(f_name)[6]                                  # We mount this file as a regular TAP to perform Flash write
         
         GET_FULL_BUF()
@@ -1061,6 +1059,8 @@ def MOUNT_FILE():                                                               
         f_name = tmp_fname
         
     elif f_name[-4:].upper() == ".TAP":
+
+        OFF_TABLE()
         
         if (totlen > BUF_SIZE):
             if CACHE_LARGE_FILES:
