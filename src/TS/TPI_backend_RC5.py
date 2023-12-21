@@ -8,6 +8,7 @@
 # - Added new function FILL_BUF common to to REW, FWD, LOAD_TS and LOAD_ZX. Reworked all buffers fillings
 # - Added logging function to 'activity.log' w/ 4 levels: INFO, WARNING, ERROR and FATAL ERROR
 # - LOAD routine now validates block type, to avoid error on LOAD "" CODE for a BASIC pgm for instance
+# - Implemented append newly SAVEd file to currently mounted TAP
 # - Fixed small errors on mounting file and tap_idx references. Now mounting an already mounted file (remounting?)
 #   behaves correctly, i.e. goes to the first block of the TAP
 # - New, proper MOUNT_FILE() routine
@@ -24,9 +25,8 @@ import json
 from rp2 import StateMachine, asm_pio, PIO
 from machine import Pin, freq, SPI
 
-# from TS.TPI_extcmd import *
 from TS.sdcard import *
-
+from TS.extcmd import *
 
 @asm_pio(                                       # Bank selection via A15..A18
     out_init=(PIO.OUT_LOW, ) * 4, 
@@ -272,13 +272,31 @@ def file_exists(filename):                                                      
     
     
 def public_path():                                                                                     # Returns the public version of the path
+    
     global cur_path
+    
     try:
         #cur_path = os.getcwd()
         return ("/" + cur_path[8:])
+    
     except OSError:
         return "OS Error"
     
+
+def APPEND(MQ: StateMachine, ROM: StateMachine,                                                # Start appending each newly SAVEd file to currently mounted TAP
+         BANK: StateMachine, pre, cmd, lista, files):
+
+    global append
+    global f_name
+    
+    if f_name:
+        append = True
+        SEND_MSG(MQ, "Append new file to: ", f_name, 1)
+    else:
+        SEND_MSG(MQ, "No file mounted. Append failed", "", 4)
+
+    return lista, files, False
+
 
 def CDIR(MQ: StateMachine, ROM: StateMachine,                                                         # Changes path to specified DIRectory
          BANK: StateMachine, pre, cmd, lista, files):
@@ -318,6 +336,7 @@ def CDIR(MQ: StateMachine, ROM: StateMachine,                                   
     
     try:
         os.chdir(new_path)
+        cur_path = os.getcwd()
         message = "Changed dir to: "  + cmd[10:]
         status = 1
         gc.collect()
@@ -328,7 +347,6 @@ def CDIR(MQ: StateMachine, ROM: StateMachine,                                   
         message = "OS error changing to: "  + cmd[10:]
         status = 3
     
-    cur_path = os.getcwd()
     os.umount("/sd")
     
     MQ = ACTIVATE_MQ()
@@ -345,6 +363,7 @@ def UNMOUNT(MQ: StateMachine, ROM: StateMachine,                                
     global f_name
     global tap_idx
     global offset_tbl
+    global append
     
     SEND_MSG(MQ, "Unmounting file. ", "", 1)
     
@@ -352,6 +371,13 @@ def UNMOUNT(MQ: StateMachine, ROM: StateMachine,                                
     f_name = []
     offset_tbl = []
     tap_idx = 0
+    append = False
+    
+    try:
+        os.remove("/TMP/dckimage.tap")    
+        os.remove("/TMP/temp.tap")    
+    except:
+        pass
     
     gc.collect()
             
@@ -560,25 +586,44 @@ def REW(MQ: StateMachine, ROM: StateMachine,                                    
 def BITSTREAM(MQ: StateMachine, ROM: StateMachine,                                   # 'Internal' command to send block to be written to Flash
               BANK: StateMachine, pre, cmd, lista, files):
     
-    led = Pin(25, Pin.OUT)
+    global cur_buf
     
+    led = Pin(25, Pin.OUT)
     led.value(1)
     
     MQ.put(64)
     MQ.put(1)
-    
-    buf = bytearray(32768)
-    
-    with open("/TMP/dckimage.tmp", "rb") as file:
-    
-        for i in range(2):
-            file.readinto(buf)
-            for el in range(32768):
-                    MQ.put(buf[el])
-    del buf        
-    gc.collect()
-    
-    LOG("INFO: DCK image write successfully completed")
+        
+    if f_name[-4:].upper() == ".DCK":
+        
+        buf = bytearray(32768)
+        
+        with open("/TMP/dckimage.tap", "rb") as file:
+        
+            for i in range(2):
+                file.readinto(buf)
+                for el in range(32768):
+                        MQ.put(buf[el])
+        del buf
+        gc.collect()
+        
+        LOG("INFO: DCK image write successfully completed")
+        
+    elif f_name[-4:].upper() in [".BIN", ".ROM"]:
+        
+        par1 = (pre[4] * 256) + pre[3]
+        
+        if (par1 != 0) and (len(cur_buf[-1]) > par1):
+                cur_buf[-1] = cur_buf[-1][:par1]
+
+        for el in cur_buf[-1]:
+                MQ.put(el)
+                
+        cur_buf = []
+        gc.collect()
+        
+        LOG("INFO: ROM image write successfully completed")
+        
     led.value(0)
     
     return lista, files, False
@@ -923,14 +968,14 @@ def CACHE_FILE(filename):                                                       
     dead = False
     
     try:
-        os.remove("/TMP/TEMP.TAP")
+        os.remove("/TMP/temp.tap")
     except:
         pass
     
     _thread.start_new_thread(BLINK_FAST, ())                                          
 
     with open(filename, 'rb') as src_file:
-        with open("/TMP/TEMP.TAP", 'wb') as dst_file:
+        with open("/TMP/temp.tap", 'wb') as dst_file:
             while True:
                 buf = src_file.read(BUF_SIZE)
                 if len(buf) > 0:
@@ -953,9 +998,14 @@ def DCK_IMAGE():                                                                
     cur_chunk = bytearray(chunk_len)
     
     LOG("INFO: Start processing DCK file")
+    
+    try:
+        os.remove("/TMP/dckimage.tap")
+    except:
+        pass
 
     f_in = open(f_name, "rb")
-    f_out = open("/TMP/dckimage.tmp", "wb")
+    f_out = open("/TMP/dckimage.tap", "wb")
 
     f_in.readinto(header)
 
@@ -1032,29 +1082,71 @@ def MOUNT_FILE():                                                               
     global CACHE_LARGE_FILES
     global offset
     global tap_idx
+    global append
     
     led = Pin(25, Pin.OUT)
     led.value(1)
     
+    img = []
     cur_buf = []
     gc.collect()
     offset = 0
     tap_idx = 0
+    append = False
+    
+    try:
+        os.remove("/TMP/dckimage.tap")    
+        os.remove("/TMP/temp.tap")    
+    except:
+        pass
+
     msg = "INFO: File " + f_name + " mounted correctly"
     
     ACTIVATE_SD()
+    
     totlen = os.stat(f_name)[6]
     
-    if f_name[-4:].upper() == ".DCK":
-        DCK_IMAGE()
-        
-        MQ = ACTIVATE_MQ()
+    if f_name[-4:].upper() in [".DCK", ".BIN", ".ROM"]:
         
         tmp_fname = f_name
-        f_name = "/TS/dckupdate.tap"                                 # This is a special 'seudo' TAP that contains the Flash write pgm
-        totlen = os.stat(f_name)[6]                                  # We mount this file as a regular TAP to perform Flash write
+        file_len = os.stat(f_name)[6]
         
+        len_hi = int(file_len / 256)
+        len_lo = file_len - (len_hi * 256)
+
+        if f_name[-4:].upper() == ".DCK":
+            DCK_IMAGE()
+            
+            f_name = "/TS/dckupdate.tap"                                  # Special 'seudo' TAP that contains Flash/SRAM DCK update program
+            
+        else:
+                    
+            with open(f_name, "rb") as file:
+                
+                size_rd = file_len if file_len <= 32768 else 32768
+                img = bytearray(file.read(size_rd))
+                
+            f_name = "/TS/romupdate.tap"                                  # Same for updating ROM images
+            
+            with open(f_name, "rb") as f_in:                              # We open the seudo TAP, we need to update it
+                buf = bytearray(f_in.read())
+            
+            buf[2187] = len_lo                                           # We update the TAP file ML routine, with the length of the block
+            buf[2188] = len_hi                                           # to be written to the Flash/SRAM
+            
+            buf[2387] = len_lo                                           # Same to the second part of the ML routine (Update LOWER block)
+            buf[2388] = len_hi
+            
+            with open(f_name, "rb") as f_out:                            # And we update the seudo TAP
+                f_out.write(buf)
+                
+        MQ = ACTIVATE_MQ()
+        
+        totlen = os.stat(f_name)[6]                                       # We mount this file as a regular TAP to perform Flash write
         GET_FULL_BUF()
+        
+        if img:
+            cur_buf.append(img)
         
         f_name = tmp_fname
         
@@ -1065,7 +1157,7 @@ def MOUNT_FILE():                                                               
         if (totlen > BUF_SIZE):
             if CACHE_LARGE_FILES:
                 CACHE_FILE(f_name)
-                f_name = "/TMP/TEMP.TAP"                            # This file contains a large .TAP cached in Pico's internal flash
+                f_name = "/TMP/temp.tap"                            # This file contains a large .TAP cached in Pico's internal flash
                 GET_FULL_BUF()
             else:                        
                 GET_NXT_BUF()
@@ -1091,7 +1183,9 @@ def SAVE_TS(MQ: StateMachine):                                                  
     
     global kill
     global dead
+    global f_name
     global BUF_SIZE
+    global append
     
     dead = False
 
@@ -1160,15 +1254,20 @@ def SAVE_TS(MQ: StateMachine):                                                  
     blk[0] = blk0
     blk[1] = blk1
     
-    filename = hdr[4:14].decode()
-    filename = filename.strip() + ".tap"
-    filename = cur_path + "/" + filename
-#     print(filename)
+    if f_name and append:
+        filename = f_name
+        mode = "ab"
+        
+    else:
+        filename = hdr[4:14].decode()
+        filename = filename.strip() + ".tap"
+        filename = cur_path + "/" + filename
+        mode = "wb"
     
     ACTIVATE_SD()
     os.chdir(cur_path)
     
-    with open(filename, 'wb') as f1:
+    with open(filename, mode) as f1:
         f1.write(hdr)
         
     with open(filename, 'ab') as f1:
@@ -1321,6 +1420,7 @@ def LOAD_TS(MQ:StateMachine, pre):                                              
     
     while busy:
         pass
+    
     _thread.start_new_thread(CHK_STATUS, (MQ, 3))
     
     for el in cur_buf[0]:
@@ -1475,6 +1575,7 @@ def TS2068_IO():                                                       # Main IO
     global offset_tbl                                                  # table of offsets for each segment in a .TAP file
     global tap_idx                                                     # pointer to position of next block to be LOADed in the mounted TAP 
     global busy                                                        # whether 2nd core is busy
+    global append                                                      # whether or not append new SAVEd file to currently mounted TAP file
     
 # Following the initial configuration values
 # This values should be retrieved from a .ini file in production
@@ -1489,8 +1590,10 @@ def TS2068_IO():                                                       # Main IO
     global log_entries                       # log entries to be saved during next loop
 
     busy = False
-    log_entries = ""
+    append = False
     
+    log_entries = ""
+
     try:
         log_len = os.stat("/activity.log")[6]
     except:
@@ -1598,27 +1701,30 @@ def TS2068_IO():                                                       # Main IO
         }
     
     SA_funct = {
+        "TPI:APPEND" : APPEND,
+        "TPI:BITSTREAM": BITSTREAM,
         "TPI:CD " : CDIR,
-        "TPI:MD " : MDIR,
-        "TPI:RM " : RMDIR, 
         "TPI:CLOSE": UNMOUNT,
-        "TPI:ZX48" : ZX48,
+        "TPI:FFW" : FWD,
+        "TPI:MD " : MDIR,
         "TPI:MEMBOOT" : MEMBOOT,
         "TPI:MEMDOCK" : MEMDOCK,
-        "TPI:DELETE" : SA_NOT_IMP,
+        "TPI:RM " : RMDIR, 
         "TPI:REW" : REW,
-        "TPI:FFW" : FWD,
-        "TPI:BITSTREAM": BITSTREAM,
-        "TPI:APPEND" : SA_NOT_IMP,
-        "TPI:STOP" : SA_NOT_IMP,
-        "TPI:FRESET" : SA_NOT_IMP,
-        "TPI:OPPRINT" : SA_NOT_IMP,
-        "TPI:CLPRINT" : SA_NOT_IMP,
-        "TPI:PRNSZ" : SA_NOT_IMP,
-        "TPI:AUTOPG" : SA_NOT_IMP,
+        "TPI:ZX48" : ZX48,
         "TPI:AUTOLF" : SA_NOT_IMP,
-        "TPI:NOAUTOLF" : SA_NOT_IMP,
+        "TPI:AUTOPG" : SA_NOT_IMP,
         "TPI:BMP" : SA_NOT_IMP,
+        "TPI:CLPRINT" : SA_NOT_IMP,
+        "TPI:CONFIG" : SA_NOT_IMP,
+        "TPI:DELETE" : SA_NOT_IMP,
+        "TPI:FRESET" : SA_NOT_IMP,
+        "TPI:MEMINFO" : SA_NOT_IMP,
+        "TPI:NOAUTOLF" : SA_NOT_IMP,
+        "TPI:OPPRINT" : SA_NOT_IMP,
+        "TPI:PRNSZ" : SA_NOT_IMP,
+        "TPI:STATUS" : SA_NOT_IMP,
+        "TPI:STOP" : SA_NOT_IMP,
         }
     
     ACTIVATE_SD()
@@ -1666,6 +1772,13 @@ def TS2068_IO():                                                       # Main IO
 #                 print("LOAD/VERIFY/MERGE")                                                          # for simplicity if 0 < pre[1] < 10: call LOAD routine 
                 LOAD_TS(MQ, pre)
                 
+            elif (pre[0] == 0 or pre[0] == 255):                                                      # Headerless LOAD
+                LOG("INFO: Starting TS LVM - Headerless LOAD")
+#                 while busy:
+#                     pass
+#                 print("LOAD/VERIFY/MERGE")                                                          # for simplicity if 0 < pre[1] < 10: call LOAD routine 
+                LOAD_TS(MQ, pre)
+                
             elif pre[0] == 66 and pre[1] == 5:                                                        # commands are pre[0] == 66. PRINT commands are pre[1] == 5
                 LOG("INFO: Starting PRINT")
 #                 print("PRINT")                                                                      # and dealt with here. The rest with the COMMANDS routine below
@@ -1675,6 +1788,8 @@ def TS2068_IO():                                                       # Main IO
             elif pre[0] == 66:
                 LOG("INFO: Starting TS COMMAND")
 #                 print("COMMAND")
+                
+
                 zx48, lista, files = PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct)
                     
                 if zx48:
@@ -1799,7 +1914,7 @@ def DIR_FILES():                                                                
     lista = ""
     header = ""
     
-    ext = ['TAP', 'TZX', 'DCK', 'ROM']                                                        # extensions to be included 
+    ext = ['TAP', 'TZX', 'DCK', 'ROM', 'BIN']                                                 # extensions to be included 
     starts = ['.']                                                                            # first characters of files to be excluded
     
     ordered = True
@@ -1879,8 +1994,8 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
             EXEC(MQ, lista)
             MQ = ACTIVATE_MQ()
             
-#         elif cmd_exec in  EXT_LD_funct:                                                           # Is it an external cmd?
-#             EXEC = EXT_LD_funct[cmd_exec]
+#         elif cmd_exec in  EXT_LD_FUNCT:                                                           # Is it an external cmd?
+#             EXEC = EXT_LD_FUNCT[cmd_exec]
 #             EXEC(MQ)
 
         elif rest_cmd[0] == '*':                                                                    # Is it a shortcut (LOAD "tpi:*nn")
@@ -1922,9 +2037,9 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
             EXEC = SA_funct[cmd_exec]
             lista, files, zx48 = EXEC(MQ, ROM, BANK, pre, cmd, lista, files)
             
-#         elif cmd_exec in  EXT_SA_funct:                                                                                # Is an external cmd?
-#             EXEC = EXT_SA_funct[cmd_exec]
-#             EXEC(MQ)
+        elif cmd_exec in EXT_SA_FUNCT:                                                                                # Is an external cmd?
+            EXEC = EXT_SA_FUNCT[cmd_exec]
+            EXEC(MQ, pre, cmd)
             
         else:
             SEND_MSG(MQ, "81 - Unrecognized command: ", cmd_exec, 5)                                         # If none of the above, raise error
