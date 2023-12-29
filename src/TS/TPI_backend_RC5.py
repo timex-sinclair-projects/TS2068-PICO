@@ -12,7 +12,21 @@
 # - Fixed small errors on mounting file and tap_idx references. Now mounting an already mounted file (remounting?)
 #   behaves correctly, i.e. goes to the first block of the TAP
 # - New, proper MOUNT_FILE() routine
+# - Fixed LOADing non-existent filename from .TAP
+# - Fixed special characters in filename
+# - Incorporated some try..except blocks in troublesome, failing parts
 # - Small cleanup here and there
+
+# TO DO:
+#=======
+# primary support for TZX files
+# Implement array for I/O 
+# Debug LPRINT, LLIST, etc
+# Disabling ROM and DCK mapping. New StateMachines
+# Add descriptive of each slot in the Flash in config.ini
+# Error codes on functions
+# Implement EXT_CMD
+# STATUS function
 
 
 import utime
@@ -219,7 +233,7 @@ def TAPDIR(MQ: StateMachine, lista):                                            
         else:
             nom = "%-32s" % (nom)
         nom += "Pointer now on block: %02d        " % tap_idx
-        nom += " #  Offset   Len  Type   Name   "
+        nom += " #  Offset   Len  Hdr?   Desc.  "
         nom += "--------------------------------"
         
         idx = 0
@@ -1054,21 +1068,30 @@ def OFF_TABLE():                                                             # B
     arch = open(f_name, "rb")
     offset_tbl = []
     
+    blks = ['Program', 'Number arr.', 'Char arr.', 'Code blk']
+    
     while offset < totlen:
     
         rd_bytes = bytearray(30)    
         arch.seek(offset)
         arch.readinto(rd_bytes)
-        
         long = rd_bytes[0] + (256*rd_bytes[1])
-        type_hdr = "%02X" % rd_bytes[2]
-            
-        if (long <= 20):
-            name = rd_bytes[4:14].decode()
+        
+        code_blk = rd_bytes[2]
+
+        if (code_blk == 0):
+            hdr = " Y"
+            try:
+                name = rd_bytes[4:14].decode()
+                blk_type = blks[rd_bytes[3]]
+            except:
+                name = "??????????"
+                blk_type = "undefined"
         else:
-            name = "n/a"
+            hdr = " N"
+            name = blk_type
             
-        values = [offset, long, type_hdr, name]
+        values = [offset, long, hdr, name]
         offset_tbl.append(values)
             
         long += 2
@@ -1271,7 +1294,13 @@ def SAVE_TS(MQ: StateMachine):                                                  
         
     else:
         filename = hdr[4:14].decode()
-        filename = filename.strip() + ".tap"
+        
+        clean_fname = ''.join(l for l in filename if (l.isalpha() or l.isdigit()))
+        print(clean_fname)
+        if not clean_fname:
+            clean_fname = "noname"
+            
+        filename = clean_fname.strip() + ".tap"
         filename = cur_path + "/" + filename
         mode = "wb"
     
@@ -1414,14 +1443,31 @@ def LOAD_TS(MQ:StateMachine, pre):                                              
         cur_buf.append(null_hdr)
         cur_buf.append(null_blk)
         LOG("WARNING: no file mounted in LOAD_TS", 1)
-
+        
     if (pre[0] != cur_buf[0][0]):
         LOG("ERROR: wrong BLQ_TYP in LOAD_TS!", 2)
 #         print("Error in blq request!")
+
+        del cur_buf[0]
+        gc.collect()
         
+        tap_idx += 1
+            
+        if f_name and not cur_buf:
+            if offset < totlen:
+                gc.collect()
+                MQ = FILL_BUF(MQ)
+            else:
+                
+                LOG("ERROR: EOF reached while searching; filename doesn't exist", 2)
+                
+                tap_idx = 0
+                offset = offset_tbl[tap_idx][0]
+                MQ = FILL_BUF(MQ)
+                
+                return
+            
         BLINK_ERROR()
-        
-        return
     
     totbytes = len(cur_buf[0]) + 2
     
@@ -1450,11 +1496,12 @@ def LOAD_TS(MQ:StateMachine, pre):                                              
     blq_t = MQ.get()
     crc = MQ.get()
         
-    ant = pre[0]
     del cur_buf[0]
     
     if tap_idx >= len(offset_tbl) - 1:
         tap_idx = 0
+        offset = offset_tbl[tap_idx][0]
+        MQ = FILL_BUF(MQ)
     else:    
         tap_idx += 1
     
@@ -1812,15 +1859,21 @@ def TS2068_IO():                                                       # Main IO
                 LOG("INFO: Starting TS COMMAND", 0)
 #                 print("COMMAND")
                 
-
-                zx48, lista, files = PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct)
-                    
-                if zx48:
-                    
-                    ZX48_IO()
+                try:
+                    zx48, lista, files = PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct)
+                except:
+                    LOG("ERROR: Invalid data received from PROCESS_CMD", 2)
+                    break
                 
+                if zx48:
+                    ZX48_IO()
+                    
             else:
-                LOG("WARNING: Unrecognized command! " +  pre, 1)
+                try:
+                    LOG("WARNING: Unrecognized command! " +  pre, 1)
+                except:
+                    LOG("WARNING: Unrecognized command! Cannot get pre[] data", 1)
+                
 #                 print("Unrecognized command", pre)
                 while MQ.rx_fifo() != 0:
                     MQ.get()
@@ -2006,7 +2059,12 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
     for l in rl:
         cmd[l] = MQ.get()
     
-    cmd = cmd[:long].decode()
+    try:
+        cmd = cmd[:long].decode()
+    except:
+        LOG("ERROR: Unrecognized string in PROCESS_CMD: FIFO Status:" + str(MQ.tx_fifo()) + " " + str(MQ.rx_fifo()), 0)
+        return
+
     cmd_exec = cmd[3:].upper()
 #     print(cmd_exec)
     rest_cmd = cmd[7:]
@@ -2078,5 +2136,3 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
 #     print("Exiting CMD processing", MQ.tx_fifo(), MQ.rx_fifo())
     
     return zx48, lista, files
-
-
