@@ -14,6 +14,7 @@
 # - New, proper MOUNT_FILE() routine
 # - Fixed LOADing non-existent filename from .TAP
 # - Fixed special characters in filename
+# - Added SAVE "tpi:getlog" CODE nn, 0 to retrieve the last nn bytes of activity.log, or all of it (w/o CODE...)
 # - Incorporated some try..except blocks in troublesome, failing parts
 # - Small cleanup here and there
 
@@ -191,7 +192,7 @@ def DIR(MQ: StateMachine, lista):                                               
 
     led = Pin(25, Pin.OUT)
     led.value(1)
-
+    
     if len(lista) <= 672:                                                                # if single screen call message routine with no scroll
         prev_VERBOSE = VERBOSE
         VERBOSE = True
@@ -605,11 +606,13 @@ def BITSTREAM(MQ: StateMachine, ROM: StateMachine,                              
     
     global cur_buf
     
+    wrt = MQ.put
+    
     led = Pin(25, Pin.OUT)
     led.value(1)
     
-    MQ.put(64)
-    MQ.put(1)
+    wrt(64)
+    wrt(1)
         
     if f_name[-4:].upper() == ".DCK":
         
@@ -620,7 +623,7 @@ def BITSTREAM(MQ: StateMachine, ROM: StateMachine,                              
             for i in range(2):
                 file.readinto(buf)
                 for el in range(32768):
-                        MQ.put(buf[el])
+                        wrt(buf[el])
         del buf
         gc.collect()
         
@@ -634,12 +637,63 @@ def BITSTREAM(MQ: StateMachine, ROM: StateMachine,                              
                 cur_buf[-1] = cur_buf[-1][:par1]
 
         for el in cur_buf[-1]:
-                MQ.put(el)
+                wrt(el)
                 
         cur_buf = []
         gc.collect()
         
         LOG("INFO: ROM image write successfully completed", 0)
+        
+    led.value(0)
+    
+    return lista, files, False
+
+
+def GETLOG(MQ: StateMachine, ROM: StateMachine,                                                # Shows the last nn bytes of the events log file 
+              BANK: StateMachine, pre, cmd, lista, files):
+
+    global VERBOSE
+    
+    led = Pin(25, Pin.OUT)
+    led.value(1)
+    
+    log_fname = "/activity.log"
+    
+    file_seek = 0
+    log_content = ''
+    
+    len_cmd = (pre[4] * 256) + pre[3]
+    len_file = os.stat(log_fname)[6]
+    len_read = len_file
+    
+    if len_cmd != 0:
+        len_read = len_cmd if len_cmd <= len_file else len_file
+        file_seek = len_file - len_cmd
+
+    msg = bytearray(len_read)
+
+    with open(log_fname, "r") as logfile:
+        
+        if file_seek:
+            logfile.seek(file_seek)
+            
+        logfile.readinto(msg)
+            
+    for i in range(len(msg)):
+        if msg[i] == 0x0A:
+            msg[i] = 0x0D
+    
+#     print("getlog")
+
+#     msg = 'GETCONFIG isnt defined. FATAL ERROR!!!:Traceback (most recent call last)'
+    
+    if len(msg) <= 672:                                                                # if single screen call message routine with no scroll
+        prev_VERBOSE = VERBOSE
+        VERBOSE = True
+        SEND_MSG(MQ, msg, "", 1)
+        VERBOSE = prev_VERBOSE
+    else:
+        SEND_MSG2(MQ, msg, 1)                                                                    # if not, call scrolling message routine
         
     led.value(0)
     
@@ -707,13 +761,14 @@ def SEND_MSG2(MQ: StateMachine, msg, st: bytes):                                
         wrt(13)
         for i in r:
             wrt(msg[i])
+        wrt(13)        
         for m in scroll:
             wrt(m)
         
         dead = True
         
         if kill:
-            LOG("ERROR: DIR failed! " + str(MQ.tx_fifo()) + " " + str(MQ.rx_fifo()), 2)
+            LOG("ERROR: SEND_MSG2 failed! " + str(MQ.tx_fifo()) + " " + str(MQ.rx_fifo()), 2)
 #             print("DIR failed", MQ.tx_fifo(), MQ.rx_fifo())
             return
             
@@ -801,7 +856,7 @@ def CHK_STATUS(MQ: StateMachine, secs):                                      # W
             MQ.exec("mov (isr, null)")
             MQ.exec("push (noblock)")
             kill = True
-            
+             
         while MQ.rx_fifo() != 0:
             MQ.get()
         while MQ.tx_fifo() != 0:
@@ -857,6 +912,8 @@ def GET_FULL_BUF():                                                             
     
     cur_buf = []
     local_buf = []
+    
+    gc.collect()
     
     if (offset >= totlen):
         return
@@ -1231,7 +1288,7 @@ def SAVE_TS(MQ: StateMachine):                                                  
     hdr = bytearray(21)
     blk = bytearray(BUF_SIZE)
     
-    MQ.put(64)
+    wrt(64)
     for i in r1:
         hdr[i] = MQ.get()
         
@@ -1250,8 +1307,8 @@ def SAVE_TS(MQ: StateMachine):                                                  
     long = (256*hdr[15]) + hdr[14] + 4
     r2 = range(long)
     
-    MQ.put(64)
-    MQ.put(1)
+    wrt(64)
+    wrt(1)
     for i in r2:
         blk[i] = MQ.get()
     
@@ -1296,7 +1353,6 @@ def SAVE_TS(MQ: StateMachine):                                                  
         filename = hdr[4:14].decode()
         
         clean_fname = ''.join(l for l in filename if (l.isalpha() or l.isdigit()))
-        print(clean_fname)
         if not clean_fname:
             clean_fname = "noname"
             
@@ -1412,13 +1468,12 @@ def SAVE_ZX(MQ: StateMachine):                                                  
 def LOAD_TS(MQ:StateMachine, pre):                                                                       # Performs LOAD command on the TS side
 
     global cur_buf
-    global offset
-    global totlen
-    global f_name
-    global WAIT_SD
     global dead
-    global tap_idx
+    global f_name
+    global offset
     global offset_tbl
+    global tap_idx
+    global totlen
     
     led = Pin(25, Pin.OUT)
     led.value(1)
@@ -1459,7 +1514,7 @@ def LOAD_TS(MQ:StateMachine, pre):                                              
                 MQ = FILL_BUF(MQ)
             else:
                 
-                LOG("ERROR: EOF reached while searching; filename doesn't exist", 2)
+                LOG("ERROR: EOF reached while searching in LOAD_TS; filename doesn't exist", 2)
                 
                 tap_idx = 0
                 offset = offset_tbl[tap_idx][0]
@@ -1530,53 +1585,71 @@ def LOAD_TS(MQ:StateMachine, pre):                                              
 
 def LOAD_ZX(MQ:StateMachine):                                                                            # Performs ZX Spectrum-compatible LOAD 
 
-    global kill
-    global dead
     global cur_buf
-    global totlen
     global offset
-    
-    dead = False
-    wrt = MQ.put
+    global totlen
+    global f_name
+    global dead
+    global tap_idx
+    global offset_tbl
     
     led = Pin(25, Pin.OUT)
+    led.value(1)
     
-    for ar in cur_buf:
-        
-        led.value(1)
-        for el in ar:
-            MQ.put(el)
-            if kill:
-                break
-#         if cnt_arr:
-# #             print(MQ.get())                             # WARNING!!!!  THIS REMOVED FOR COMPAT ISSUES E.G. WHITE JAGUAR
-#             cnt_arr -= 1
-        if kill:
-            LOG("ERROR: LOAD_ZX failed!", 2)
-#             print("LOAD failed!")
-            dead = True
-            return
-        led.value(1)
+#     print("Long bloque: ", len(cur_buf[0]), len(cur_buf))
     
-    dead = True
-    
-    while(MQ.tx_fifo() != 0):
-        pass
+    wrt = MQ.put
     
     if not cur_buf:
-        MQ = FILL_BUF(MQ)
-            
-    while(MQ.rx_fifo() != 0):
-        fff = MQ.get()
-#         print("Buffer ZX REG:", MQ.get())                                                # Related to the previous; consumes unused characters  
+        LOG("WARNING: no file mounted in LOAD_ZX", 1)
+        BLINK_ERROR()
         
-    cur_buf = []
-#     gc.collect()
-#     print(gc.mem_free())
+        return
+    
+    dead = False
+    
+    while busy:
+        pass
+    
+#     _thread.start_new_thread(CHK_STATUS, (MQ, 3))
 
-    LOG("INFO: Finished LOAD_ZX successfully " + str(MQ.tx_fifo()) + " " + str(MQ.rx_fifo()), 0)
-#     print("Finished LOAD successfully", MQ.tx_fifo(), MQ.rx_fifo())
+    r = range(len(cur_buf))
+    while cur_buf:
+    
+        for i in r:
+            for el in cur_buf[i]:
+                wrt(el)
+                
+            tap_idx += 1
+            
+            while MQ.rx_fifo() != 0:
+                print(MQ.get())
+                
+    #         if kill:
+    #             LOG("ERROR: LOAD_ZX failed!", 2)
+    #             print("LOAD failed!")
+    #             dead = True
+    #             return
+            
+    #     while(MQ.tx_fifo() != 0):
+    #         pass
+            
+            
+        cur_buf = []
+        gc.collect()
         
+        if f_name:
+            if not cur_buf and offset < totlen:
+                MQ = FILL_BUF(MQ)
+                
+    dead = True
+    
+#     wrt(64)
+#     wrt(1)
+    
+#     while(MQ.tx_fifo() != 0):
+#         pass
+
     return
 
 
@@ -1769,6 +1842,7 @@ def TS2068_IO():                                                       # Main IO
         "TPI:CD " : CDIR,
         "TPI:CLOSE": UNMOUNT,
         "TPI:FFW" : FWD,
+        "TPI:GETLOG" : GETLOG, 
         "TPI:MD " : MDIR,
         "TPI:MEMBOOT" : MEMBOOT,
         "TPI:MEMDOCK" : MEMDOCK,
@@ -1782,6 +1856,7 @@ def TS2068_IO():                                                       # Main IO
         "TPI:CONFIG" : SA_NOT_IMP,
         "TPI:DELETE" : SA_NOT_IMP,
         "TPI:FRESET" : SA_NOT_IMP,
+        "TPI:GETCONFIG" : SA_NOT_IMP, 
         "TPI:MEMINFO" : SA_NOT_IMP,
         "TPI:NOAUTOLF" : SA_NOT_IMP,
         "TPI:OPPRINT" : SA_NOT_IMP,
