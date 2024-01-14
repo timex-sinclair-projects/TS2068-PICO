@@ -34,9 +34,10 @@ import utime
 import _thread
 import time
 import gc
+import micropython
 import os
 import json
-import micropython
+
 
 from rp2 import StateMachine, asm_pio, PIO
 from machine import Pin, freq, SPI
@@ -50,12 +51,6 @@ from TS.TPI_extcmd import *
     autopull=True,
     pull_thresh=8,
     )
-
-def memrpt():
-    micropython.mem_info()
-    print('Mem free: {} allocated: {}'.format(gc.mem_free(), gc.mem_alloc()))
-    gc.collect()
-    print('Garbage collect free: {} allocated: {}'.format(gc.mem_free(), gc.mem_alloc()))
 
 def sel_bank():
     wrap_target()
@@ -81,6 +76,7 @@ def sel_bank():
     autopull=True,
     pull_thresh=8,
     )
+
 def set_ctrl():
     wrap_target()
     mov(pins, invert(null))
@@ -118,6 +114,7 @@ def set_ctrl():
     out_shiftdir=PIO.SHIFT_RIGHT,
     in_shiftdir=PIO.SHIFT_LEFT,
     )
+
 def TS_IO():
     wait (0, gpio, 14)      .side(1)     # We first wait for GPIO14=/PICOSEL to be low, then
     jmp(pin, "rd")          .side(1)     # ...if GPIO11=1 then it's a READ
@@ -655,6 +652,7 @@ def BITSTREAM(MQ: StateMachine, ROM: StateMachine,                              
     led.value(0)
     
     return lista, files, False
+
 def SEND_MSG(MQ: StateMachine, msg, msg1, st: bytes):                                           # Sends one-line status message(s) 
                                                                                                 # back to the TS, once a command is finished
     global VERBOSE
@@ -840,6 +838,8 @@ def FILL_BUF(MQ):                                                        # This 
     global CACHE_LARGE_FILES
     global WAIT_SD
     
+    micropython.mem_info()
+    
     try:
         ACTIVATE_SD()
     except:
@@ -860,6 +860,8 @@ def FILL_BUF(MQ):                                                        # This 
 
     MQ = ACTIVATE_MQ()
     utime.sleep(WAIT_SD)
+    
+    micropython.mem_info()
     
     return MQ
 
