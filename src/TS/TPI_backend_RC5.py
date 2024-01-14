@@ -36,12 +36,13 @@ import time
 import gc
 import os
 import json
+import micropython
 
 from rp2 import StateMachine, asm_pio, PIO
 from machine import Pin, freq, SPI
 
 from TS.sdcard import *
-from TS.extcmd import *
+from TS.TPI_extcmd import *
 
 @asm_pio(                                       # Bank selection via A15..A18
     out_init=(PIO.OUT_LOW, ) * 4, 
@@ -49,6 +50,13 @@ from TS.extcmd import *
     autopull=True,
     pull_thresh=8,
     )
+
+def memrpt():
+    micropython.mem_info()
+    print('Mem free: {} allocated: {}'.format(gc.mem_free(), gc.mem_alloc()))
+    gc.collect()
+    print('Garbage collect free: {} allocated: {}'.format(gc.mem_free(), gc.mem_alloc()))
+
 def sel_bank():
     wrap_target()
     pull(noblock)
