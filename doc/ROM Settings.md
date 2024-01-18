@@ -26,3 +26,5 @@ If we want to use the Spectrum DCK as ROM (not as a DCK), and use the Diagnostic
 
 ```BANK.put(32) # =32 for DCK (Diagnostics cart DCK) + 00 (Spectrum ROM)``` 
 
+
+Notice that some images can be used either as a ROM or as a DCK; this is the case of the Spectrum and Diagnostics ROM. In these cases, it is better to store this images in even slots, so they can be accessed both ways. 
