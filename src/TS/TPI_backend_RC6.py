@@ -4,6 +4,7 @@ import time
 import gc
 import os
 import json
+import micropython
 
 from rp2 import StateMachine, asm_pio, PIO
 from machine import Pin, freq, SPI
@@ -15,21 +16,26 @@ from TS.sdcard import *
 BANK_SM = 0                         # initial value for the BANK StateMachine
 BUF_SIZE = 51200                    # Max RAM buffer for TAPs; also defines a large TAP file. 100x 512 blocks
 CACHE_LARGE_FILES = True            # cache large TAPs to the Pico flash
-cur_buf                             # array that holds the current buffer in a large TAP file, or the whole TAP of regular size
-cur_path                            # string holding the current path
-dead                                # boolean to indicate whether an IO routine is "alive" or not. Used for watchdog CHK_STATUS
-f_name                              # string of current filename
-kill                                # boolean set to True when watchdog wants to end a misbehaving IO routine 
-offset                              # integer pointer to current position on a large TAP file
+cur_buf = str()               # array that holds the current buffer in a large TAP file, or the whole TAP of regular size
+cur_path = str()              # string holding the current path
+dead = False                        # boolean to indicate whether an IO routine is "alive" or not. Used for watchdog CHK_STATUS
+f_name =str()                       # string of current filename
+kill = False                        # boolean set to True when watchdog wants to end a misbehaving IO routine 
+offset = 0                          # integer pointer to current position on a large TAP file
 offset_tbl                          # table of offsets for each segment in a .TAP file
 ROM_SM = 14                         # Flash/SRAM activation pattern bitmap for DCK access (MSB=10) and ROM access (LSB=10)
-tap_idx                             # pointer to position of next block to be LOADed in the mounted TAP
-totlen                              # integer holding total length in bytes, of a large TAP file
+tap_idx = 0                         # pointer to position of next block to be LOADed in the mounted TAP
+totlen = 0                          # integer holding total length in bytes, of a large TAP file
 VERBOSE = True                      # send (or not) status messages back to the TS
 WAIT_SD = 3                         # Seconds to wait for switching D0..D2 from SDCard to I/O use. Recommended value: 3 seconds. Can be a decimal
 ROM_SLOT = 0                        # Slot in Flash for ROM image at startup
 DCK_SLOT = 1                        # Slot in Flash for DCK image at startup
 
+def memdeets():
+    micropython.mem_info()
+    print('Free: {} Allocated: {}'.format(gc.mem_free(), gc.mem_alloc()))
+    gc.collect()
+    print('Garbage collect free: {} allocated: {}'.format(gc.mem_free(), gc.mem_alloc()))
 
 @asm_pio(                                       # Bank selection via A15..A18
     out_init=(PIO.OUT_LOW, ) * 4, 
@@ -298,8 +304,8 @@ def UNMOUNT(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, l
     
     SEND_MSG(MQ, "Unmounting file. ", "", 1)
     
-    cur_buf = []
-    f_name = []
+    cur_buf = str()
+    f_name = str()
     offset_tbl = []
     tap_idx = 0
     
@@ -454,7 +460,7 @@ def FWD(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista
             tap_idx = num_blks
             
         offset = offset_tbl[tap_idx][0]
-        cur_buf = []
+        cur_buf = str()
         gc.collect()
         
         if not CACHE_LARGE_FILES:
@@ -502,7 +508,7 @@ def REW(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista
             tap_idx = 0
             
         offset = offset_tbl[tap_idx][0]
-        cur_buf = []
+        cur_buf = str()
         gc.collect()
         
         if not CACHE_LARGE_FILES:
@@ -703,8 +709,8 @@ def GET_FULL_BUF():
     global totlen
     global f_name
     
-    cur_buf = []
-    local_buf = []
+    cur_buf = str()
+    local_buf = str()
     
     if (offset >= totlen):
         return
@@ -830,7 +836,7 @@ def CACHE_FILE(filename):
     global BUF_SIZE
     global dead
     
-    cur_buf = []
+    cur_buf = str()
     dead = False
     
     try:
@@ -1136,7 +1142,8 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     crc = MQ.get()
         
     ant = pre[0]
-    del cur_buf[0]
+#    del cur_buf[0]
+    cur_buf = cur_buf[1:]
     
     gc.collect()
     
@@ -1221,7 +1228,7 @@ def LOAD_ZX(MQ:StateMachine):                                              # ZX 
         fff = MQ.get()
 #         print("Buffer ZX REG:", MQ.get())                  # Related to the previous; consumes unused characters  
         
-    cur_buf = []
+    cur_buf = str()
 #     gc.collect()
 #     print(gc.mem_free())
         
@@ -1349,7 +1356,7 @@ def TS2068_IO():                                                        # Main I
     r1 = range(10)
     
     arch = []
-    cur_buf = []
+    cur_buf = str()
     files = []
     offset_tbl = []
     tap_idx = 0
@@ -1446,7 +1453,7 @@ def TS2068_IO():                                                        # Main I
                 
                 if f_name and (cur_fname != f_name):                                                  # f_name is updated if command was MOUNT
 
-                    cur_buf = []
+                    cur_buf = str()
                     gc.collect()
                     offset = 0
                     
