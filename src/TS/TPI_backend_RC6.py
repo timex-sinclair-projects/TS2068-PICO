@@ -139,6 +139,15 @@ def resetCurBuf():
     
     return
 
+def testCurBuf():
+    global cur_buf
+    global _emptybytes
+    
+    if cur_buf = _emptybytes:
+        return True
+    else
+        return False
+
 def blinkfast():
     
     global dead
@@ -1140,7 +1149,7 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     else:    
         tap_idx += 1
     
-    if not cur_buf:
+    if not cur_buf:     # if there's no cur_buf; old method. Instead check another variable to see if there's a loaded buffer
         f_name = []
         tap_idx = 0
         cur_buf = _null_file
