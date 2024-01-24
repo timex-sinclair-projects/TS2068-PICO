@@ -16,10 +16,10 @@ from TS.sdcard import *
 BANK_SM = 0                         # initial value for the BANK StateMachine
 BUF_SIZE = 51200                    # Max RAM buffer for TAPs; also defines a large TAP file. 100x 512 blocks
 CACHE_LARGE_FILES = True            # cache large TAPs to the Pico flash
-cur_buf = str()               # array that holds the current buffer in a large TAP file, or the whole TAP of regular size
-cur_path = str()              # string holding the current path
+cur_buf = bytearray(BUF_SIZE)       # bytearray that holds the current buffer in a large TAP file, or the whole TAP of regular size
+cur_path = str()                    # string holding the current path
 dead = False                        # boolean to indicate whether an IO routine is "alive" or not. Used for watchdog CHK_STATUS
-f_name =str()                       # string of current filename
+f_name = str()                      # string of current filename
 kill = False                        # boolean set to True when watchdog wants to end a misbehaving IO routine 
 offset = 0                          # integer pointer to current position on a large TAP file
 offset_tbl                          # table of offsets for each segment in a .TAP file
@@ -30,6 +30,15 @@ VERBOSE = True                      # send (or not) status messages back to the 
 WAIT_SD = 3                         # Seconds to wait for switching D0..D2 from SDCard to I/O use. Recommended value: 3 seconds. Can be a decimal
 ROM_SLOT = 0                        # Slot in Flash for ROM image at startup
 DCK_SLOT = 1                        # Slot in Flash for DCK image at startup
+LED = Pin(25, Pin.OUT)              # The Pico LED
+
+# Constants
+
+_emptybytes = bytes(BUF_SIZE)       # Use to clear out cur_bur
+_null_file = bytes(0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21, 0x20, 0x20, 0x16, 0x00, 0x00, 0x80, 0x16,
+                   0x00, 0xA6,0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x20, 0x6D,
+                   0x6F, 0x75, 0x6E, 0x74, 0x65, 0x64, 0x21, 0x0D, 0x6A)        # when we need to send an error message as a file
+
 
 def memdeets():
     micropython.mem_info()
@@ -43,6 +52,7 @@ def memdeets():
     autopull=True,
     pull_thresh=8,
     )
+
 def sel_bank():
     wrap_target()
     pull(noblock)
@@ -67,6 +77,7 @@ def sel_bank():
     autopull=True,
     pull_thresh=8,
     )
+
 def set_ctrl():
     wrap_target()
     mov(pins, invert(null))
@@ -104,6 +115,7 @@ def set_ctrl():
     out_shiftdir=PIO.SHIFT_RIGHT,
     in_shiftdir=PIO.SHIFT_LEFT,
     )
+
 def TS_IO():
     wait (0, gpio, 14)      .side(1)     # We first wait for GPIO14=/PICOSEL to be low, then
     jmp(pin, "rd")          .side(1)     # ...if GPIO11=1 then it's a READ
@@ -119,15 +131,23 @@ def TS_IO():
     mov(null, osr)          .side(1)
 
 
+def resetCurBuf():
+    global cur_buf
+    global _emptybytes
+    
+    cur_buf = _emptybytes
+    
+    return
+
 def blinkfast():
     
     global dead
+    global LED
     
-    led = Pin(25, Pin.OUT)
     utime.sleep(.2)
     
     while not dead:
-        led.toggle()
+        LED.toggle()
         utime.sleep(.05)
 
 def LD_NOT_IMP(MQ: StateMachine, lista):                                              # Command not implemented
@@ -138,9 +158,10 @@ def LD_NOT_IMP(MQ: StateMachine, lista):                                        
 def DIR(MQ: StateMachine, lista):                                                     # Directory listing
 
     global VERBOSE
+    global LED
 
-    led = Pin(25, Pin.OUT)
-    led.value(1)
+    #led = Pin(25, Pin.OUT)
+    LED.value(1)
 
     if len(lista) <= 672:                                                             # if single screen call message routine with no scroll
         prev_VERBOSE = VERBOSE
@@ -150,9 +171,9 @@ def DIR(MQ: StateMachine, lista):                                               
     else:
         SEND_MSG2(MQ, lista, 1)                                                       # if not, call scrolling message routine
         
-    led.value(1)
+    LED.value(1)
     utime.sleep(2)
-    led.value(0)
+    LED.value(0)
    
    
 def PATH(MQ: StateMachine, lista):                                                                 # Display current directory
@@ -304,7 +325,8 @@ def UNMOUNT(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, l
     
     SEND_MSG(MQ, "Unmounting file. ", "", 1)
     
-    cur_buf = str()
+    # cur_buf = str()    This clears cur_buf. Instead, clear it another way.
+    resetCurBuf()
     f_name = str()
     offset_tbl = []
     tap_idx = 0
@@ -460,7 +482,8 @@ def FWD(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista
             tap_idx = num_blks
             
         offset = offset_tbl[tap_idx][0]
-        cur_buf = str()
+        resetCurBuf()
+        # cur_buf = str()
         gc.collect()
         
         if not CACHE_LARGE_FILES:
@@ -508,7 +531,8 @@ def REW(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista
             tap_idx = 0
             
         offset = offset_tbl[tap_idx][0]
-        cur_buf = str()
+        resetCurBuf()
+        # cur_buf = str()
         gc.collect()
         
         if not CACHE_LARGE_FILES:
@@ -709,7 +733,8 @@ def GET_FULL_BUF():
     global totlen
     global f_name
     
-    cur_buf = str()
+    # cur_buf = str()
+    resetCurBuf()
     local_buf = str()
     
     if (offset >= totlen):
@@ -836,7 +861,8 @@ def CACHE_FILE(filename):
     global BUF_SIZE
     global dead
     
-    cur_buf = str()
+    # cur_buf = str()
+    resetCurBuf()
     dead = False
     
     try:
@@ -1090,6 +1116,7 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     global dead
     global tap_idx
     global offset_tbl
+    global _null_file
     
     led = Pin(25, Pin.OUT)
     led.value(1)
@@ -1101,12 +1128,12 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     crc = 0
     status = 1
     
-    null_hdr = [0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21,
-                0x20, 0x20, 0x16, 0x00, 0x00, 0x80, 0x16, 0x00, 0xA6]
+    #null_hdr = [0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21,
+    #            0x20, 0x20, 0x16, 0x00, 0x00, 0x80, 0x16, 0x00, 0xA6]
     
-    null_blk = [0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66,
-                0x69, 0x6C, 0x65, 0x20, 0x6D, 0x6F, 0x75, 0x6E, 0x74, 0x65,
-                0x64, 0x21, 0x0D, 0x6A]
+    #null_blk = [0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66,
+    #            0x69, 0x6C, 0x65, 0x20, 0x6D, 0x6F, 0x75, 0x6E, 0x74, 0x65,
+    #            0x64, 0x21, 0x0D, 0x6A]
     
     if tap_idx >= len(offset_tbl) - 1:
         tap_idx = 0
@@ -1116,8 +1143,7 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     if not cur_buf:
         f_name = []
         tap_idx = 0
-        cur_buf.append(null_hdr)
-        cur_buf.append(null_blk)
+        cur_buf = _null_file
 
     wrt = MQ.put
     wrt(64)
@@ -1228,7 +1254,8 @@ def LOAD_ZX(MQ:StateMachine):                                              # ZX 
         fff = MQ.get()
 #         print("Buffer ZX REG:", MQ.get())                  # Related to the previous; consumes unused characters  
         
-    cur_buf = str()
+    # cur_buf = str()
+    resetCurBuf()
 #     gc.collect()
 #     print(gc.mem_free())
         
@@ -1356,7 +1383,8 @@ def TS2068_IO():                                                        # Main I
     r1 = range(10)
     
     arch = []
-    cur_buf = str()
+    #cur_buf = str()
+    resetCurBuf()
     files = []
     offset_tbl = []
     tap_idx = 0
@@ -1453,7 +1481,8 @@ def TS2068_IO():                                                        # Main I
                 
                 if f_name and (cur_fname != f_name):                                                  # f_name is updated if command was MOUNT
 
-                    cur_buf = str()
+                    #cur_buf = str()
+                    resetCurBuf()
                     gc.collect()
                     offset = 0
                     
