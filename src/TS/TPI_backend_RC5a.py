@@ -34,6 +34,11 @@ ROM_SLOT = 0                        # Slot in Flash for ROM image at startup
 DCK_SLOT = 1                        # Slot in Flash for DCK image at startup
 LED = Pin(25, Pin.OUT)              # The Pico LED
 
+# globals to declare
+#files
+#lista
+
+
 # Constants
 
 _emptybytes = bytes(BUF_SIZE)       # Use to clear out cur_bur
@@ -41,7 +46,6 @@ _null_file = bytes(0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21, 0
                    0x00, 0xA6,0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x20, 0x6D,
                    0x6F, 0x75, 0x6E, 0x74, 0x65, 0x64, 0x21, 0x0D, 0x6A)        # when we need to send an error message as a file
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 def memdeets():
@@ -51,13 +55,8 @@ def memdeets():
     print('Garbage collect free: {} allocated: {}'.format(gc.mem_free(), gc.mem_alloc()))
 
 
-
-
-
-
-
-
-
+# ---------------------------------------------------------------------------------------------------------------------------------------------------
+# PIO routines
 
 
 @asm_pio(                                       # Bank selection via A15..A18
@@ -66,6 +65,7 @@ def memdeets():
     autopull=True,
     pull_thresh=8,
     )
+
 def sel_bank():
     wrap_target()
     pull(noblock)
@@ -80,7 +80,6 @@ def sel_bank():
     label("fin")
     wait (1, gpio, 13)
     wrap()
-    
 
 @asm_pio(                                       # Control lines: /BE, A14_L, /U10_CE /U10_OE
     set_init=(PIO.OUT_HIGH, ) * 2,
@@ -90,6 +89,7 @@ def sel_bank():
     autopull=True,
     pull_thresh=8,
     )
+
 def set_ctrl():
     wrap_target()
     mov(pins, invert(null))
@@ -120,13 +120,13 @@ def set_ctrl():
     wait (1, gpio, 13)
     wrap()
 
-
 @asm_pio(                                # This routine adapted from https://github.com/keyvin/docnotes/blob/master/z80/Python/z80io.py
     sideset_init=(PIO.OUT_HIGH),
     out_init=(PIO.OUT_LOW,) * 8, 
     out_shiftdir=PIO.SHIFT_RIGHT,
     in_shiftdir=PIO.SHIFT_LEFT,
     )
+
 def TS_IO():
     wait (0, gpio, 14)      .side(1)     # We first wait for GPIO14=/PICOSEL to be low, then
     jmp(pin, "rd")          .side(1)     # ...if GPIO11=1 then it's a READ
@@ -142,6 +142,9 @@ def TS_IO():
     mov(null, osr)          .side(1)
 
 
+# ---------------------------------------------------------------------------------------------------------------------------------------------------
+# LED routines
+
 def blinkfast():
     
     global dead
@@ -152,13 +155,70 @@ def blinkfast():
     while not dead:
         led.toggle()
         utime.sleep(.05)
+        
+        
+
 
 def LD_NOT_IMP(MQ: StateMachine, lista):                                              # Command not implemented
     
     SEND_MSG(MQ, "CMD OK but not yet implemented", "", 4)
 
 
-def DIR(MQ: StateMachine, lista):                                                     # Directory listing
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------------
+#   Directory functions
+# ---------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+@micropython.native
+def DIR_FILES():                                # Get all files and directories from current directory
+    
+    files = []                                  # list of file names
+    fullDirectory = ""                          # long string containing the entire directory
+    header = ""
+    i = 0
+    
+    extensions = ['TAP', 'TZX']                 # please add all extensions to be filtered 
+    filterChars = ['.']                         # please add all first characters to be filtered
+    
+    for row in os.ilistdir():
+
+        if row[1] == 0x4000:                    # directory
+            dirname = row[0][:20]
+            dirlist += "%-22s" % ("<" + dirname + ">") + "%10s" % "0 b"
+            
+        if row[1] == 0x8000:                   # file
+            if (row[0][-3:].upper() not in extensions) or (row[0][0] in filterChars):
+                continue
+            filename = "%03d" % i
+            filename = filename + ' ' + "%-18s" % row[0]
+            filename = filename[:22]
+            size = int(row[3])
+            if size >= 1024:
+                size = size / 1024
+                size_txt = "%.2f" % (size) + " Kb"
+            else:
+                size_txt = str(size) + " b"
+            filelist += filename + "%10s" % (size_txt)
+            files.append(row[0])
+            i += 1
+        
+    fullDirectory = dirlist + filelist
+            
+    header = "Path:" + public_path()
+    header = header[:32]
+    header = "%-32s" % (header)
+    header += "%-22s" % "File Name" + "%-10s" % "    Size"  
+    header += "--------------------------------"
+    if not fullDirectory:
+        fullDirectory = "%-32s" % ("Directory is empty")
+    fullDirectory = header + fullDirectory
+   
+    return fullDirectory, files
+
+
+
+def DIR(MQ: StateMachine, lista):                                                     # Send the directory listing to the computer
 
     global VERBOSE
 
@@ -316,7 +376,6 @@ def CDIR(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, list
     SEND_MSG(MQ, message, "Current: " + cur_path, status)
     
     return lista, files, False
-                
 
 def UNMOUNT(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista, files):
     
@@ -594,7 +653,7 @@ def SEND_MSG2(MQ: StateMachine, msg, st: bytes):                       # Sends a
     wrt = MQ.put
     r = range(640)
     
-    scroll = "press N to stop: "
+    scroll = "Press N to stop: "
     
     wrt(64)
     wrt(134)
@@ -893,9 +952,10 @@ def OFF_TABLE():                                                             # B
     arch = open(f_name, "rb")
     offset_tbl = []
     
+    rd_bytes = bytearray(30)
     while offset < totlen:
     
-        rd_bytes = bytearray(30)    
+        #rd_bytes = rdbuf    
         arch.seek(offset)
         arch.readinto(rd_bytes)
         
@@ -1591,50 +1651,6 @@ def ZX48_IO():                                                              # Ma
                 led.value(0)
                 a = time.ticks_us()
 
-@micropython.native
-def DIR_FILES():                                                         # Get all files and directories from current directory
-    
-    files = []
-    lista = ""
-    header = ""
-    
-    ext = ['TAP', 'TZX']                       # please add all extensions to be filtered 
-    starts = ['.']                             # please add all first characters to be filtered
-    
-    for dirs in os.ilistdir():
-
-        if dirs[1] == 16384:
-            nom = dirs[0][:20]
-            lista += "%-22s" % ("<" + nom + ">") + "%10s" % "0 b"
-    i = 0
-    for archs in os.ilistdir():
-        if archs[1] == 32768:
-            if (archs[0][-3:].upper() not in ext) or (archs[0][0] in starts):
-                continue
-            
-            nom = "%03d" % i
-            nom = nom + ' ' + "%-18s" % archs[0]
-            nom = nom[:22]
-            size = int(archs[3])
-            if size >= 1024:
-                size = size / 1024
-                size_txt = "%.2f" % (size) + " Kb"
-            else:
-                size_txt = str(size) + " b"
-            lista += nom + "%10s" % (size_txt)
-            files.append(archs[0])
-            i += 1
-            
-    header = "Path:" + public_path()
-    header = header[:32]
-    header = "%-32s" % (header)
-    header += "%-22s" % "File Name" + "%-10s" % "    Size"  
-    header += "--------------------------------"
-    if not lista:
-        lista = "%-32s" % ("Directory is empty")
-    lista = header + lista
-   
-    return lista, files
 
 
 @micropython.native
@@ -1696,7 +1712,7 @@ def PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct):          
             f_name = cur_path + "/" + rest_cmd
         else:
 #             print("Error! File does not exists! ", rest_cmd, 0)
-            SEND_MSG(MQ, "Error! File does not exists! ", rest_cmd, 0)
+            SEND_MSG(MQ, "Error! File does not exist! ", rest_cmd, 0)
                 
     else:                                                                                    # ...or it's a "SAVE:tpi:..." command
         if cmd_exec[:7] in SA_funct:
