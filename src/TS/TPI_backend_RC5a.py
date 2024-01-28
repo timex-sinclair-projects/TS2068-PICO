@@ -12,6 +12,8 @@ from machine import Pin, freq, SPI
 # from TS.TPI_extcmd import *
 from TS.sdcard import *
 
+# ---------------------------------------------------------------------------------------------------------------------------------------------------
+
 # declare the globals here
 BANK_SM = 0                         # initial value for the BANK StateMachine
 BUF_SIZE = 51200                    # Max RAM buffer for TAPs; also defines a large TAP file. 100x 512 blocks
@@ -39,6 +41,8 @@ _null_file = bytes(0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21, 0
                    0x00, 0xA6,0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x20, 0x6D,
                    0x6F, 0x75, 0x6E, 0x74, 0x65, 0x64, 0x21, 0x0D, 0x6A)        # when we need to send an error message as a file
 
+# ---------------------------------------------------------------------------------------------------------------------------------------------------
+
 
 def memdeets():
     micropython.mem_info()
@@ -46,13 +50,22 @@ def memdeets():
     gc.collect()
     print('Garbage collect free: {} allocated: {}'.format(gc.mem_free(), gc.mem_alloc()))
 
+
+
+
+
+
+
+
+
+
+
 @asm_pio(                                       # Bank selection via A15..A18
     out_init=(PIO.OUT_LOW, ) * 4, 
     out_shiftdir=PIO.SHIFT_RIGHT,
     autopull=True,
     pull_thresh=8,
     )
-
 def sel_bank():
     wrap_target()
     pull(noblock)
@@ -77,7 +90,6 @@ def sel_bank():
     autopull=True,
     pull_thresh=8,
     )
-
 def set_ctrl():
     wrap_target()
     mov(pins, invert(null))
@@ -115,7 +127,6 @@ def set_ctrl():
     out_shiftdir=PIO.SHIFT_RIGHT,
     in_shiftdir=PIO.SHIFT_LEFT,
     )
-
 def TS_IO():
     wait (0, gpio, 14)      .side(1)     # We first wait for GPIO14=/PICOSEL to be low, then
     jmp(pin, "rd")          .side(1)     # ...if GPIO11=1 then it's a READ
@@ -131,32 +142,15 @@ def TS_IO():
     mov(null, osr)          .side(1)
 
 
-def resetCurBuf():
-    global cur_buf
-    global _emptybytes
-    
-    cur_buf = _emptybytes
-    
-    return
-
-def testCurBuf():
-    global cur_buf
-    global _emptybytes
-    
-    if cur_buf = _emptybytes:
-        return True
-    else
-        return False
-
 def blinkfast():
     
     global dead
-    global LED
     
+    led = Pin(25, Pin.OUT)
     utime.sleep(.2)
     
     while not dead:
-        LED.toggle()
+        led.toggle()
         utime.sleep(.05)
 
 def LD_NOT_IMP(MQ: StateMachine, lista):                                              # Command not implemented
@@ -167,10 +161,9 @@ def LD_NOT_IMP(MQ: StateMachine, lista):                                        
 def DIR(MQ: StateMachine, lista):                                                     # Directory listing
 
     global VERBOSE
-    global LED
 
-    #led = Pin(25, Pin.OUT)
-    LED.value(1)
+    led = Pin(25, Pin.OUT)
+    led.value(1)
 
     if len(lista) <= 672:                                                             # if single screen call message routine with no scroll
         prev_VERBOSE = VERBOSE
@@ -180,9 +173,9 @@ def DIR(MQ: StateMachine, lista):                                               
     else:
         SEND_MSG2(MQ, lista, 1)                                                       # if not, call scrolling message routine
         
-    LED.value(1)
+    led.value(1)
     utime.sleep(2)
-    LED.value(0)
+    led.value(0)
    
    
 def PATH(MQ: StateMachine, lista):                                                                 # Display current directory
@@ -334,9 +327,8 @@ def UNMOUNT(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, l
     
     SEND_MSG(MQ, "Unmounting file. ", "", 1)
     
-    # cur_buf = str()    This clears cur_buf. Instead, clear it another way.
-    resetCurBuf()
-    f_name = str()
+    cur_buf = []
+    f_name = []
     offset_tbl = []
     tap_idx = 0
     
@@ -491,8 +483,7 @@ def FWD(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista
             tap_idx = num_blks
             
         offset = offset_tbl[tap_idx][0]
-        resetCurBuf()
-        # cur_buf = str()
+        cur_buf = []
         gc.collect()
         
         if not CACHE_LARGE_FILES:
@@ -540,8 +531,7 @@ def REW(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista
             tap_idx = 0
             
         offset = offset_tbl[tap_idx][0]
-        resetCurBuf()
-        # cur_buf = str()
+        cur_buf = []
         gc.collect()
         
         if not CACHE_LARGE_FILES:
@@ -742,9 +732,8 @@ def GET_FULL_BUF():
     global totlen
     global f_name
     
-    # cur_buf = str()
-    resetCurBuf()
-    local_buf = str()
+    cur_buf = []
+    local_buf = []
     
     if (offset >= totlen):
         return
@@ -870,8 +859,7 @@ def CACHE_FILE(filename):
     global BUF_SIZE
     global dead
     
-    # cur_buf = str()
-    resetCurBuf()
+    cur_buf = []
     dead = False
     
     try:
@@ -1125,7 +1113,6 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     global dead
     global tap_idx
     global offset_tbl
-    global _null_file
     
     led = Pin(25, Pin.OUT)
     led.value(1)
@@ -1137,22 +1124,23 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     crc = 0
     status = 1
     
-    #null_hdr = [0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21,
-    #            0x20, 0x20, 0x16, 0x00, 0x00, 0x80, 0x16, 0x00, 0xA6]
+    null_hdr = [0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21,
+                0x20, 0x20, 0x16, 0x00, 0x00, 0x80, 0x16, 0x00, 0xA6]
     
-    #null_blk = [0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66,
-    #            0x69, 0x6C, 0x65, 0x20, 0x6D, 0x6F, 0x75, 0x6E, 0x74, 0x65,
-    #            0x64, 0x21, 0x0D, 0x6A]
+    null_blk = [0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66,
+                0x69, 0x6C, 0x65, 0x20, 0x6D, 0x6F, 0x75, 0x6E, 0x74, 0x65,
+                0x64, 0x21, 0x0D, 0x6A]
     
     if tap_idx >= len(offset_tbl) - 1:
         tap_idx = 0
     else:    
         tap_idx += 1
     
-    if not cur_buf:     # if there's no cur_buf; old method. Instead check another variable to see if there's a loaded buffer
+    if not cur_buf:
         f_name = []
         tap_idx = 0
-        cur_buf = _null_file
+        cur_buf.append(null_hdr)
+        cur_buf.append(null_blk)
 
     wrt = MQ.put
     wrt(64)
@@ -1177,8 +1165,7 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     crc = MQ.get()
         
     ant = pre[0]
-#    del cur_buf[0]
-    cur_buf = cur_buf[1:]
+    del cur_buf[0]
     
     gc.collect()
     
@@ -1263,8 +1250,7 @@ def LOAD_ZX(MQ:StateMachine):                                              # ZX 
         fff = MQ.get()
 #         print("Buffer ZX REG:", MQ.get())                  # Related to the previous; consumes unused characters  
         
-    # cur_buf = str()
-    resetCurBuf()
+    cur_buf = []
 #     gc.collect()
 #     print(gc.mem_free())
         
@@ -1392,8 +1378,7 @@ def TS2068_IO():                                                        # Main I
     r1 = range(10)
     
     arch = []
-    #cur_buf = str()
-    resetCurBuf()
+    cur_buf = []
     files = []
     offset_tbl = []
     tap_idx = 0
@@ -1490,8 +1475,7 @@ def TS2068_IO():                                                        # Main I
                 
                 if f_name and (cur_fname != f_name):                                                  # f_name is updated if command was MOUNT
 
-                    #cur_buf = str()
-                    resetCurBuf()
+                    cur_buf = []
                     gc.collect()
                     offset = 0
                     
