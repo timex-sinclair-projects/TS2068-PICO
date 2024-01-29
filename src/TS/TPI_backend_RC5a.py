@@ -24,7 +24,7 @@ dead = False                        # boolean to indicate whether an IO routine 
 f_name = str()                      # string of current filename
 kill = False                        # boolean set to True when watchdog wants to end a misbehaving IO routine 
 offset = 0                          # integer pointer to current position on a large TAP file
-offset_tbl                          # table of offsets for each segment in a .TAP file
+offset_tbl = []                         # table of offsets for each segment in a .TAP file
 ROM_SM = 14                         # Flash/SRAM activation pattern bitmap for DCK access (MSB=10) and ROM access (LSB=10)
 tap_idx = 0                         # pointer to position of next block to be LOADed in the mounted TAP
 totlen = 0                          # integer holding total length in bytes, of a large TAP file
