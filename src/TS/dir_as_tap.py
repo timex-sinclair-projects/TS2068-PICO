@@ -134,12 +134,9 @@ for item in listing:
 print(dirlist, maxlen_dir, filenames, maxlen_name, filesizes, maxlen_size)
 
 lengths.append(str(len(dirlist)))                                 # Now, we build the first array, that contains: amount of items in dirlist[] array,
-lengths.append(str(maxlen_dir))                                   # ... max length of any single item in the array, 
+lengths.append(str(len(filenames)))                               # ...and amount of items in both filenames[] and filesizes[] arrays.  
 
-lengths.append(str(len(filenames)))                               # ..., amount of items in filenames[] array,  
-lengths.append(str(maxlen_size))                                  # ...and max length of any single item in the filesizes[] array 
-
-tap.append(NEW_TAPBLK(lengths, 3))                                # we now generate: a blk for the arrays size info; 
+tap.append(NEW_TAPBLK(lengths, 3))                                # We now generate: a blk for the arrays size info; 
 tap.append(NEW_TAPBLK(dirlist, maxlen_dir))                       # another blk with dirlist[] array of dirs in folder;
 tap.append(NEW_TAPBLK(filenames, maxlen_name))                    # one more blk with filenames[] array of files in folder;
 tap.append(NEW_TAPBLK(filesizes, maxlen_size))                    # and the last blk with filesizes[] array of file lengths info
