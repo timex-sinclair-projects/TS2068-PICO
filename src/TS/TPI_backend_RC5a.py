@@ -15,24 +15,24 @@ from TS.sdcard import *
 # ---------------------------------------------------------------------------------------------------------------------------------------------------
 
 # declare the globals here
-BANK_SM = 0                         # initial value for the BANK StateMachine
-BUF_SIZE = 51200                    # Max RAM buffer for TAPs; also defines a large TAP file. 100x 512 blocks
-CACHE_LARGE_FILES = True            # cache large TAPs to the Pico flash
-cur_buf = bytearray(BUF_SIZE)       # bytearray that holds the current buffer in a large TAP file, or the whole TAP of regular size
-cur_path = str()                    # string holding the current path
-dead = False                        # boolean to indicate whether an IO routine is "alive" or not. Used for watchdog CHK_STATUS
-f_name = str()                      # string of current filename
-kill = False                        # boolean set to True when watchdog wants to end a misbehaving IO routine 
-offset = 0                          # integer pointer to current position on a large TAP file
-offset_tbl = []                         # table of offsets for each segment in a .TAP file
-ROM_SM = 14                         # Flash/SRAM activation pattern bitmap for DCK access (MSB=10) and ROM access (LSB=10)
-tap_idx = 0                         # pointer to position of next block to be LOADed in the mounted TAP
-totlen = 0                          # integer holding total length in bytes, of a large TAP file
-VERBOSE = True                      # send (or not) status messages back to the TS
-WAIT_SD = 3                         # Seconds to wait for switching D0..D2 from SDCard to I/O use. Recommended value: 3 seconds. Can be a decimal
-ROM_SLOT = 0                        # Slot in Flash for ROM image at startup
-DCK_SLOT = 1                        # Slot in Flash for DCK image at startup
-LED = Pin(25, Pin.OUT)              # The Pico LED
+#BANK_SM = 0                         # initial value for the BANK StateMachine
+#BUF_SIZE = 51200                    # Max RAM buffer for TAPs; also defines a large TAP file. 100x 512 blocks
+#CACHE_LARGE_FILES = True            # cache large TAPs to the Pico flash
+#cur_buf = bytearray(BUF_SIZE)       # bytearray that holds the current buffer in a large TAP file, or the whole TAP of regular size
+#cur_path = str()                    # string holding the current path
+#dead = False                        # boolean to indicate whether an IO routine is "alive" or not. Used for watchdog CHK_STATUS
+#f_name = str()                      # string of current filename
+#kill = False                        # boolean set to True when watchdog wants to end a misbehaving IO routine 
+#offset = 0                          # integer pointer to current position on a large TAP file
+#offset_tbl = []                         # table of offsets for each segment in a .TAP file
+#ROM_SM = 14                         # Flash/SRAM activation pattern bitmap for DCK access (MSB=10) and ROM access (LSB=10)
+#tap_idx = 0                         # pointer to position of next block to be LOADed in the mounted TAP
+#totlen = 0                          # integer holding total length in bytes, of a large TAP file
+#VERBOSE = True                      # send (or not) status messages back to the TS
+#WAIT_SD = 3                         # Seconds to wait for switching D0..D2 from SDCard to I/O use. Recommended value: 3 seconds. Can be a decimal
+#ROM_SLOT = 0                        # Slot in Flash for ROM image at startup
+#DCK_SLOT = 1                        # Slot in Flash for DCK image at startup
+#LED = Pin(25, Pin.OUT)              # The Pico LED
 
 # globals to declare
 #files
@@ -45,8 +45,6 @@ _emptybytes = bytes(BUF_SIZE)       # Use to clear out cur_bur
 _null_file = bytes(0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21, 0x20, 0x20, 0x16, 0x00, 0x00, 0x80, 0x16,
                    0x00, 0xA6,0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x20, 0x6D,
                    0x6F, 0x75, 0x6E, 0x74, 0x65, 0x64, 0x21, 0x0D, 0x6A)        # when we need to send an error message as a file
-
-
 
 def memdeets():
     micropython.mem_info()
@@ -173,45 +171,51 @@ def LD_NOT_IMP(MQ: StateMachine, lista):                                        
 @micropython.native
 def DIR_FILES():                                # Get all files and directories from current directory
     
+    _blankdir = (b'"<%28s0 b"')
+    _blankfile = (b'"%29s0 b"')
+
     files = []                                  # list of file names
-    fullDirectory = ""                          # long string containing the entire directory
-    header = ""
+    fullDirectory = bytearray()                 # bytearray containing the entire directory
+    header = bytearray()
+    dirlist = bytearray()
+    filelist = bytearray()
+
     i = 0
     
-    extensions = ['TAP', 'TZX']                 # please add all extensions to be filtered 
-    filterChars = ['.']                         # please add all first characters to be filtered
+    extensions = ['TAP', 'TZX']                 # all extensions to be filtered 
+    filterChars = ['.']                         # all first characters to be filtered
     
     for row in os.ilistdir():
 
         if row[1] == 0x4000:                    # directory
-            dirname = row[0][:20]
-            dirlist += "%-22s" % ("<" + dirname + ">") + "%10s" % "0 b"
+            dirname = _blankdir
+            dirname[1:] = row[0][:20] + ">"
+            #dirname = "%-22s" % ("<" + row[0][:20] + ">") + "%10s" % "0 b"
+            dirlist.extend(dirname)
             
         if row[1] == 0x8000:                   # file
             if (row[0][-3:].upper() not in extensions) or (row[0][0] in filterChars):
                 continue
-            filename = "%03d" % i
-            filename = filename + ' ' + "%-18s" % row[0]
-            filename = filename[:22]
+            filename[:22] = "%03d" % i + " %-18s" % row[0]
             size = int(row[3])
             if size >= 1024:
                 size = size / 1024
-                size_txt = "%.2f" % (size) + " Kb"
+                size_txt = "%f" % (size) + " Kb"
             else:
                 size_txt = str(size) + " b"
-            filelist += filename + "%10s" % (size_txt)
+            filename = filename + "%10s" % (size_txt)
+            filelist.extend(filename)
             files.append(row[0])
             i += 1
         
-    fullDirectory = dirlist + filelist
+    fullDirectory.extend(dirlist)
+    fullDirectory.extend(filelist)
             
-    header = "Path:" + public_path()
-    header = header[:32]
-    header = "%-32s" % (header)
-    header += "%-22s" % "File Name" + "%-10s" % "    Size"  
-    header += "--------------------------------"
-    if not fullDirectory:
-        fullDirectory = "%-32s" % ("Directory is empty")
+    header.extend("Path:                           File Name                 Size  --------------------------------")
+    header[6:30] = public_path()
+    #header.extend("File Name                 Size  --------------------------------")
+    if i == 0:
+        fullDirectory = (b'Directory is empty')
     fullDirectory = header + fullDirectory
    
     return fullDirectory, files
