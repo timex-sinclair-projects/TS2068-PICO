@@ -3,8 +3,8 @@ import time, utime
 from gc import mem_free, collect
 from machine import freq, Pin
 
-from TS.TPI_backend_RC5 import TS2068_IO
-#from tspico import TS2068_IO
+#from TS.TPI_backend_RC5 import TS2068_IO
+from tspico import TS2068_IO
 
 U6_EN = Pin(12, Pin.OUT, Pin.PULL_UP)
 WAIT = Pin(14, Pin.OUT, Pin.PULL_DOWN)
