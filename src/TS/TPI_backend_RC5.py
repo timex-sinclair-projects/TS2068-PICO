@@ -411,7 +411,7 @@ def FWD(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista
     
     global tap_idx
     global offset
-    global cur_buf
+#    global cur_buf
     global offset_tbl
     global WAIT_SD
     
@@ -435,25 +435,25 @@ def FWD(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista
             tap_idx = num_blks
             
         offset = offset_tbl[tap_idx][0]
-        cur_buf = []
-        gc.collect()
+#        cur_buf = []
+#        gc.collect()
         
-        if not CACHE_LARGE_FILES:
-            ACTIVATE_SD()
-            utime.sleep(WAIT_SD)
-            GET_NXT_BUF()
-        else:
-            GET_FULL_BUF()
+#        if not CACHE_LARGE_FILES:
+#            ACTIVATE_SD()
+#            utime.sleep(WAIT_SD)
+#            GET_NXT_BUF()
+#        else:
+#            GET_FULL_BUF()
             
-        try:
-            os.umount("/sd")
-        except:
-            pass
+#        try:
+#            os.umount("/sd")
+#        except:
+#            pass
         
-        MQ = ACTIVATE_MQ()
-        utime.sleep(WAIT_SD)
+#        MQ = ACTIVATE_MQ()
+#        utime.sleep(WAIT_SD)
         
-        msg = "Moved ahed to block # " + str(tap_idx)
+        msg = "Moved ahead to block # " + str(tap_idx)
         st = 1
 
     SEND_MSG(MQ, msg, "", st)
@@ -465,7 +465,7 @@ def REW(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista
     
     global tap_idx
     global offset
-    global cur_buf
+#    global cur_buf
     global offset_tbl
     
     if pre[3] != 0:
@@ -483,21 +483,21 @@ def REW(MQ: StateMachine, ROM: StateMachine, BANK: StateMachine, pre, cmd, lista
             tap_idx = 0
             
         offset = offset_tbl[tap_idx][0]
-        cur_buf = []
-        gc.collect()
+#        cur_buf = []
+#        gc.collect()
         
-        if not CACHE_LARGE_FILES:
-            ACTIVATE_SD()
-            GET_NXT_BUF()
-        else:
-            GET_FULL_BUF()
+#        if not CACHE_LARGE_FILES:
+#            ACTIVATE_SD()
+#            GET_NXT_BUF()
+#        else:
+#            GET_FULL_BUF()
             
-        try:
-            os.umount("/sd")
-        except:
-            pass
+#        try:
+#            os.umount("/sd")
+#        except:
+#            pass
         
-        MQ = ACTIVATE_MQ()
+#        MQ = ACTIVATE_MQ()
 
         msg = "Moved back to block # " + str(tap_idx) 
         st = 1
@@ -1053,11 +1053,30 @@ def SAVE_ZX(MQ: StateMachine):                                               # Z
 
     return 
 
+def NOT_MOUNTED():
+    
+    null_hdr = [0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21,
+                0x20, 0x20, 0x16, 0x00, 0x00, 0x80, 0x16, 0x00, 0xA6]
+    
+    null_blk = [0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66,
+                0x69, 0x6C, 0x65, 0x20, 0x6D, 0x6F, 0x75, 0x6E, 0x74, 0x65,
+                0x64, 0x21, 0x0D, 0x6A]
+
+    null_buf.append(null_hdr)
+    null_buf.append(null_blk)
+
+    wrt = MQ.put
+    wrt(64)
+
+    for b in null_buf:
+        wrt(b)
+        
+    return
 
 @micropython.native
 def LOAD_TS(MQ:StateMachine, pre):                                     # Implements the LOAD command on the TS side; regular TAPs 
 
-    global cur_buf
+    #global cur_buf
     global offset
     global totlen
     global f_name
@@ -1069,49 +1088,70 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     led = Pin(25, Pin.OUT)
     led.value(1)
     
-#     print("Long bloque: ", len(cur_buf[0]), len(cur_buf))
-    
     totbytes = 0
     blq_t = 0
     crc = 0
     status = 1
     
-    null_hdr = [0x00, 0x00, 0x4E, 0x6F, 0x20, 0x66, 0x69, 0x6C, 0x65, 0x21,
-                0x20, 0x20, 0x16, 0x00, 0x00, 0x80, 0x16, 0x00, 0xA6]
-    
-    null_blk = [0xFF, 0x00, 0x0A, 0x12, 0x00, 0xEA, 0x4E, 0x6F, 0x20, 0x66,
-                0x69, 0x6C, 0x65, 0x20, 0x6D, 0x6F, 0x75, 0x6E, 0x74, 0x65,
-                0x64, 0x21, 0x0D, 0x6A]
-    
     if tap_idx >= len(offset_tbl) - 1:
+        # wrap around to the start of the TAP file
         tap_idx = 0
-    else:    
+    else:
+        # go to the next file in the TAP file
         tap_idx += 1
-    
-    if not cur_buf:
-        f_name = []
-        tap_idx = 0
-        cur_buf.append(null_hdr)
-        cur_buf.append(null_blk)
 
     wrt = MQ.put
     wrt(64)
     
-    totbytes = len(cur_buf[0]) + 2
+    if (offset >= totlen):
+        # past the end of the file
+        return
+    
+    blklen = bytearray(2)
+    fileHeader = bytearray(19)
+
+    arch = open(f_name,"rb")
+    
+    arch.seek(offset)
+    
+    try:
+        arch.readinto(fileHeader)
+    except:
+        print("Error while reading file header")
+        return
+    print(fileHeader)   
+    fileHeader = fileHeader[2:]
+    print(fileHeader,len(fileHeader))
+
+# send fileHeader
+    for b in fileHeader:
+        print(chr(b),b)
+        wrt(b)
+
+    try:
+        arch.readinto(blklen)
+        print("Read:",blklen,len(blklen))
+    except:
+        print("Error reading data block length")
+        return
+
+    # number of bytes in the data block to read and stream to the 2068
+    blocklength = blklen[0] + (256*blklen[1])
+    totbytes = blocklength
+    print("Block length:",blocklength)
     
     dead = False
     _thread.start_new_thread(CHK_STATUS, (MQ, 3))
     
-    for el in cur_buf[0]:
-        wrt(el)
+    while (blocklength):
+        blocklength = blocklength - 1
+        currByte = arch.read(1)
+        wrt(currByte)
+        print(blocklength,chr(currByte),currByte)
         
         if kill:
-#             print("LOAD failed!")
             dead = True
-            return
-        
-#     while(MQ.tx_fifo() != 0):
-#         pass
+            return       
         
     blq_t = MQ.get()
     crc = MQ.get()
@@ -1120,34 +1160,12 @@ def LOAD_TS(MQ:StateMachine, pre):                                     # Impleme
     del cur_buf[0]
     
     gc.collect()
-    
-    if f_name:
-        if not cur_buf and offset < totlen:
-            if (CACHE_LARGE_FILES):
-                GET_FULL_BUF()
-            
-            else:
-                ACTIVATE_SD()
-                GET_NXT_BUF()
-                MQ = ACTIVATE_MQ()
-                utime.sleep(WAIT_SD)
-        
-        msg = str(totbytes) + " bytes loaded OK"
-        
-    else:
-        
-        msg = "No file mounted!"
+    msg = str(totbytes) + " bytes loaded OK"    
         
     SEND_MSG(MQ, msg, "", 1)
 
     dead = True
     
-#     wrt(64)
-#     wrt(1)
-    
-#     while(MQ.tx_fifo() != 0):
-#         pass
-
     return
 
 
@@ -1293,8 +1311,8 @@ def TS2068_IO():                                                        # Main I
     except:                                   # If fails, we load default hard-wired values
         
         VERBOSE = True
-        CACHE_LARGE_FILES = False
-        BUF_SIZE = 51200                         # equals 100x 512 blocks
+        CACHE_LARGE_FILES = True
+        BUF_SIZE = 512                           # 512 byte block
         WAIT_SD = 3                              # recommended value: 3 seconds. Can be a decimal
         ROM_SM = 14                              # Flash/SRAM activation pattern bitmap for DCK access (MSB=10) and ROM access (LSB=10)
         ROM_SLOT = 0                             # Slot in Flash for ROM image at startup
@@ -1409,8 +1427,12 @@ def TS2068_IO():                                                        # Main I
                 led.value(0)
                 
             elif (pre[0] == 0 or pre[0] == 255) and pre[1] < 10:                                                         # pre[1] 1->LOAD; 2->VERIFY; 3->MERGE
-#                 print("LOAD/VERIFY/MERGE")                                                            # for simplicity if 0 < pre[1] < 10: call LOAD routine 
-                LOAD_TS(MQ, pre)
+                # print("LOAD/VERIFY/MERGE")
+                # for simplicity if 0 < pre[1] < 10: call LOAD routine
+                if not f_name:
+                    NOT_MOUNTED()
+                else:
+                    LOAD_TS(MQ, pre)
                 
             elif pre[0] == 66 and pre[1] == 5:                                                        # commands are pre[0] == 66. PRINT commands are pre[1] == 5
 #                 print("PRINT")                                                                        # and dealt with here. The rest with the COMMANDS routine below
@@ -1418,7 +1440,7 @@ def TS2068_IO():                                                        # Main I
                 lista, files = DIR_FILES()
                 
             elif pre[0] == 66:
-#                 print("COMMAND")
+                # print("COMMAND")
                 zx48, lista, files = PROCESS_CMD(MQ, ROM, BANK, pre, lista, files, LD_funct, SA_funct)
                     
                 if zx48:
@@ -1436,15 +1458,15 @@ def TS2068_IO():                                                        # Main I
 
                     OFF_TABLE()
                     
-                    if (totlen > BUF_SIZE):
-                        if CACHE_LARGE_FILES:
-                            CACHE_FILE(f_name)
-                            f_name = "/TMP/TEMP.TAP"
-                            GET_FULL_BUF()
-                        else:                        
-                            GET_NXT_BUF()
-                    else:
-                        GET_FULL_BUF()
+#                    if (totlen > BUF_SIZE):
+#                        if CACHE_LARGE_FILES:
+                    CACHE_FILE(f_name)
+                    f_name = "/TMP/TEMP.TAP"
+#                            GET_FULL_BUF()
+#                        else:                        
+#                            GET_NXT_BUF()
+#                    else:
+#                        GET_FULL_BUF()
                         
                     try:
                         os.umount("/sd")
