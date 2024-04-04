@@ -1,5 +1,31 @@
+<<<<<<< Updated upstream
 from rp2 import StateMachine, asm_pio, PIO
 import math
+=======
+from rp2 import StateMachine
+import utime, math
+
+
+def ACTIVATE_SD():                                                                              # Enable SD-Card access SM, after TX/RX operation
+    
+    U3_CS       = Pin(28, Pin.OUT, Pin.PULL_UP)
+    D0          = Pin(2,  Pin.IN)
+    D1          = Pin(3,  Pin.IN)
+    D2          = Pin(4,  Pin.IN)
+
+    spi = SPI(0, sck=D0, mosi=D1, miso=D2)
+    sd = SDCard(spi, U3_CS)
+
+    try:
+        os.mount(sd, "/sd")
+    except:
+        print("fallo")
+#         LOG("ERROR: Mounting SD Card failed in ACTIVATE_SD!", 2)
+        spi = -99
+        pass
+    
+    return spi
+>>>>>>> Stashed changes
 
 
 def EXT_CMD(MQ: StateMachine):                                                                  # "Placeholder" for external, used-defined command
@@ -39,6 +65,27 @@ def FACTORIAL(MQ: StateMachine, pre, cmd):
     return    
 
 
+<<<<<<< Updated upstream
+=======
+def RND_WORD(MQ: StateMachine, pre, cmd):                              # Sends 'msg', 'msg1' to the TS, with 'st' status code
+
+    buf = bytearray(10)
+    esc = MQ.put
+    
+    esc(64)
+    esc(1)
+    
+    with open("/readme.txt", "r") as f_in:
+        f_in.seek(10000)
+        f_in.readinto(buf)
+    
+    for el in buf:
+        MQ.put(el)
+    
+    return
+
+
+>>>>>>> Stashed changes
 @micropython.native
 def SEND_MSG(MQ: StateMachine, msg, msg1, st: bytes):                              # Sends 'msg', 'msg1' to the TS, with 'st' status code
 
@@ -62,6 +109,10 @@ def SEND_MSG(MQ: StateMachine, msg, msg1, st: bytes):                           
 EXT_LD_FUNCT = {
     
     "TPI:EXTCMD" : EXT_CMD,
+<<<<<<< Updated upstream
+=======
+    "TPI:.WORD" : RND_WORD,
+>>>>>>> Stashed changes
     }
 
 

@@ -12,15 +12,15 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Clone MicroPython repository
-RUN git clone --depth 1 --branch v1.20.0 https://github.com/micropython/micropython.git
+RUN git clone --depth 1 --branch v1.22.0 https://github.com/micropython/micropython.git
 
 # Copy a .py file to submodules (replace yourfile.py with your actual file's name)
-COPY src/tspico.py /micropython/ports/rp2/modules/tspico.py
 COPY src/mpconfig.h /micropython/py/mpconfig.h
+COPY src/tspico.py /micropython/ports/rp2/modules/tspico.py
 
 # Build mpy-cross
 WORKDIR /micropython
-RUN make -C mpy-cross
+RUN make -C mpy-cross 
 
 # Build MicroPython with submodules
 WORKDIR /micropython/ports/rp2
