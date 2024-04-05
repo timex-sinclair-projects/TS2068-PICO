@@ -1,22 +1,30 @@
 # ROM settings
 
-| Slot | Type | LSB/MSB | Offset | Remarks |
-|---|---|---|---|---| 
-|00 | Spec 1 | 0000 | 00000h | |
-|01 | 02.05 | 0001 | 08000h | |
-|02 | 24.05 | 0010 | 10000h | |
-|03 | 15.09 | 0011 | 18000h | Gus latest version |
-|04 | 25.07 | 0100 | 20000h | | 
-|05 | 08.09 | 0101 | 28000h|  Gus prev version 
-|06 | Crazy | 0110 | 30000h | DCK |
-|08 | Horace | 1000 | 40000h | DCK |
-|10 | Gyruss | 1010 | 50000h | DCK |
-|12 | DCK Emul | 1100 | 60000h | DCK |
-|13 | ROM SP1 | 1101 | 70000h | |
-|14 | ROM SP2 | 1110 | 78000h | |
+| Slot | Type | LSB/MSB | Start/Finish Addr | Remarks |
+|---|---|---|---|---|
+|00 | ROM/DCK | 0000 | 000000h - 007FFh |TS-Pico customized Spectrum ROM |
+|01 | ROM | 0001 | 008000h - 00FFFh | TS-Pico customized TS-2068 ROM |
+|02 | ROM/DCK| 0010 | 010000h - 017FFFh | Spectrum Diagnostics ROM |
+|03 | ROM | 0011 | 010000h - 017FFFh | Rodolfo Guerra's team TK90/95 ROMs |
+|04-07 | n/a | 0100-0111 | 020000h - 03FFFFh | Spare space for additional ROMs/DCKs |
+|08 | DCK | 1000 | 040000h-04FFFFh | Pinball (LROS) |
+|10 | DCK | 1010 | 050000h-05FFFFh | Flight Simulator (AROS)|
+|12 | DCK | 1100 | 060000h-06FFFFh | Crazy Bugs (AROS) |
+|14 | DCK | 1110 | 070000h-07FFFFh | Casino (AROS) |
 
-ROM versions dates on the Copyright messages are in DD.MM format 
-(sorry, it's for internal use only).To use, please set 
 
-ROM.put(10) # binary 1010, Flash access for both DCK and ROM access 
-BANK.put(195) # =192 for DCK (Spectrum Emulator DCK) + 03 (Gus ROM) 
+For instance default configuration, with Spectrum cartridge and TS-2068 ROM is: 
+
+```ROM.put(10) # binary 1010, Flash access for both DCK and ROM access``` 
+
+```BANK.put(195) # =192 for DCK (Spectrum Emulator DCK) + 03 (Gus ROM)``` 
+
+
+If we want to use the Spectrum DCK as ROM (not as a DCK), and use the Diagnostics cartridge as DCK instead, we would issue:
+
+```ROM.put(10) # binary 1010, Flash access for both DCK and ROM access``` 
+
+```BANK.put(32) # =32 for DCK (Diagnostics cart DCK) + 00 (Spectrum ROM)``` 
+
+
+Notice that some images can be used either as a ROM or as a DCK; this is the case of the Spectrum and Diagnostics ROM. In these cases, it is better to store this images in even slots, so they can be accessed both ways. 

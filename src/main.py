@@ -4,7 +4,6 @@ from gc import mem_free, collect
 from machine import freq, Pin
 
 from TS.NEW_backend import TS2068_IO
-# from TS.TPI_backend_RC5 import *
 # from TS.help import *
 # from tspico import TS2068_IO
 
