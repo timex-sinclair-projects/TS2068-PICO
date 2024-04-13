@@ -3,7 +3,7 @@ import time, utime, sys
 from gc import mem_free, collect
 from machine import freq, Pin
 
-from TS.backend import TS2068_IO
+from TS.NEW_backend import TS2068_IO
 # from TS.help import *
 # from tspico import TS2068_IO
 
