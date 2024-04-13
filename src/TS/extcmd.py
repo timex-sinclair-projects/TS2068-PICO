@@ -1,9 +1,5 @@
-<<<<<<< Updated upstream
 from rp2 import StateMachine, asm_pio, PIO
 import math
-=======
-from rp2 import StateMachine
-import utime, math
 
 
 def ACTIVATE_SD():                                                                              # Enable SD-Card access SM, after TX/RX operation
@@ -25,7 +21,6 @@ def ACTIVATE_SD():                                                              
         pass
     
     return spi
->>>>>>> Stashed changes
 
 
 def EXT_CMD(MQ: StateMachine):                                                                  # "Placeholder" for external, used-defined command
@@ -64,9 +59,6 @@ def FACTORIAL(MQ: StateMachine, pre, cmd):
         
     return    
 
-
-<<<<<<< Updated upstream
-=======
 def RND_WORD(MQ: StateMachine, pre, cmd):                              # Sends 'msg', 'msg1' to the TS, with 'st' status code
 
     buf = bytearray(10)
@@ -84,8 +76,6 @@ def RND_WORD(MQ: StateMachine, pre, cmd):                              # Sends '
     
     return
 
-
->>>>>>> Stashed changes
 @micropython.native
 def SEND_MSG(MQ: StateMachine, msg, msg1, st: bytes):                              # Sends 'msg', 'msg1' to the TS, with 'st' status code
 
@@ -109,10 +99,8 @@ def SEND_MSG(MQ: StateMachine, msg, msg1, st: bytes):                           
 EXT_LD_FUNCT = {
     
     "TPI:EXTCMD" : EXT_CMD,
-<<<<<<< Updated upstream
-=======
     "TPI:.WORD" : RND_WORD,
->>>>>>> Stashed changes
+
     }
 
 
