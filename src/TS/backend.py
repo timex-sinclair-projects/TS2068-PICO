@@ -1746,11 +1746,9 @@ def TS2068_IO():                                                       # Main IO
     LOG("INFO: Starting TS Pico. Memory at startup: " + str(gc.mem_free()), 0)
     SAVE_LOG()
         
-    if ROM_SLOT != 1:             # If we started with a non-default ROM slot, we use it on this run,
-#    if init_values["ROM_SLOT"] != 1:             # If we started with a non-default ROM slot, we use it on this run,
+    if init_values["ROM_SLOT"] != 1:             # If we started with a non-default ROM slot, we use it on this run,
                                                  # but reverse back to default hard-wired 1 for next boot (after power-cycle the Pico)
-#        init_values["ROM_SLOT"] = 1
-        ROM_SLOT = 1
+        init_values["ROM_SLOT"] = 1
         
         try:
             with open("config.ini", "w") as f:
