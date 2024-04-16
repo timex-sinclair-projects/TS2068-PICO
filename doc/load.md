@@ -3,7 +3,7 @@
 
 Select the digital tape image file in .TAP format located on the SD. 
 
-If the file is not found to open, the command will create one with the indicated name, allowing write operations. 
+If the file is not found, create a new file with the provided filename, allowing write operations. 
 
 If the command is successful and the file exists, the result is OK.
 
