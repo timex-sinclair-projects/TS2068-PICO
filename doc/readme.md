@@ -4,6 +4,8 @@
 
 - Specify a "default" TAP file to load. This will be useful for cartridge-based software.
 
+TS-Pico special variable: 6340h
+
 --------------------------------------------------------------------------------------------------------
  Timex Pico Interface (TPI)	Used as "TPI:" en the following commands
 --------------------------------------------------------------------------------------------------------
