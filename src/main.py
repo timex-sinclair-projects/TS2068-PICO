@@ -3,8 +3,7 @@ import time, utime, sys
 from gc import mem_free, collect
 from machine import freq, Pin
 
-from TS.NEW_backend import TS2068_IO
-# from TS.help import *
+from TS.tspico import TS2068_IO
 # from tspico import TS2068_IO
 
 U6_EN = Pin(12, Pin.OUT, Pin.PULL_UP)
@@ -26,6 +25,8 @@ freq(270_000_000)
 print(freq())
 
 log_msg = ""
+
+utime.sleep(.5)
 
 while True:
     
