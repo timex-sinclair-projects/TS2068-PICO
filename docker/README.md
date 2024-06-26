@@ -10,6 +10,10 @@
 
 ```          tspico.py```: script to be integrated onto the firmware; will give name to the ```import``` clause on ```main.py```
 
+```          tspico-io.py```: low level routines. 
+
+## **DO NOT SHARE** ```tspico-io.py```
+
 
  
 ## Instructions:
@@ -21,7 +25,7 @@
 
 4) Docker will build the container and run the instructions on the ```Dockerfile``` script. This may take from a couple minutes up to half an hour or even more, depending on the complexity of the build and the PC configuration (processor, memory, etc). A progress is shown during the process.
 5) When this is done, the file ```firmware.uf2``` can be found on ```/micropython/ports/rp2/build-PICO/``` folder. We need to retrieve this file, but by definition Docker isolates the container from the rest of the system. So to retrieve this file, from the command prompt type:
-  ```docker run --rm --entrypoint cat <tag> /micropython/ports/rp2/build-PICO/firmware.uf2 > ./firmware.uf2```
+  ```docker run --rm --entrypoint cat <tag> /micropython/ports/rp2/build-RPI_PICO/firmware.uf2 > ./firmware.uf2```
 What this rather hacky line does is to show the content of the file inside the container, redirecting the output to a file in our local filesystem.
 
 6) From here, we follow the usual way to update the Pico: connect the USB cable with the BOOTSEL button pressed, and drag and drop the ```firmware.uf2``` from our WORK directory to the Pico "storage" device on the PC, via File Explorer. It power-cycle itself, and we can now use the updated firmware
