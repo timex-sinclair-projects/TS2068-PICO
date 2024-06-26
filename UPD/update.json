@@ -1,7 +1,7 @@
 {
 "dirs": ["/TMP"], 
-"activity.log": "/", 
 "config.ini": "/",
+"activity.log": "/",
 "main.py": "/",
 "dckupdate.tap": "/TS/", 
 "nofile.tap" : "/TS/",

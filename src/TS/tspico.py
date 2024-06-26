@@ -52,7 +52,7 @@ from machine import Pin, freq, SPI
 
 from TS.sdcard import *
 
-from TS.tspico_io import sel_bank, set_ctrl, set_dck, TS_IO, LOAD_TS, LOAD_ZX, LOAD_ZX_C, SAVE_TS, SAVE_ZX
+from tspico_io import sel_bank, set_ctrl, set_dck, TS_IO, LOAD_TS, LOAD_ZX, LOAD_ZX_C, SAVE_TS, SAVE_ZX
 
 
 #####################
@@ -64,6 +64,9 @@ class PICO_STATUS():                                                            
     
     def __init__(self, init_values):                                            # init_values is a dictionary read at startup; read below
                                                                                 # The variables that define current status of the TS-Pico are:
+        err_msg = "d"                                                                                
+        err_st = 10
+        
         self.append = False                                                     # whether or not append new SAVEd file to currently mounted TAP file
         self.bank_sm = 0                                                        # initial value for the BANK StateMachine
         self.cur_path = "/sd/TAP"                                               # string holding the current path
@@ -73,15 +76,27 @@ class PICO_STATUS():                                                            
         self.tap_idx = 0                                                        # pointer to position of next block to be LOADed in the mounted TAP 
         self.totlen = 0                                                         # integer holding total length in bytes, of a large TAP file
         self.zx48 = False                                                       # boolean for ZX Spectrum compatibility mode
+        
+        try:                                                                    # try to retrieve configuration values from init_values passed on startup
 
-                                                                                # The following global values are read from a configuration file and passed as 'init_values' dictionary
-        self.DCK_SLOT = init_values["DCK_SLOT"]                                 # What slot of Flash or SRAM contains the startup DCK image (0-15). default = 0 (Spectrum cartridge)
-        self.ROM_SLOT = init_values["ROM_SLOT"]                                 # What slot of Flash or SRAM contains the startup ROM image (0-15). default = 1 (TS-Pico ROM)
-        self.ROM_SM = init_values["ROM_SM"]                                     # Bit pattern for Flash/SRAM activation during DCK/ROM access. Default = 0x0A, or 1010 meaning both assigned to Flash
-        self.LOG_LEVEL = init_values["LOG_LEVEL"]                               # Log level: 0 info, 1 warning, 2 errors, 3 critical. Default = 1 
-        self.VERBOSE = init_values["VERBOSE"]                                   # Verbosity of status messages. Default = False, no verbosity. 
+            self.DCK_SLOT = init_values["DCK_SLOT"]                             # What slot of Flash or SRAM contains the startup DCK image (0-15). default = 0 (Spectrum cartridge)
+            self.ROM_SLOT = init_values["ROM_SLOT"]                             # What slot of Flash or SRAM contains the startup ROM image (0-15). default = 1 (TS-Pico ROM)
+            self.ROM_SM = init_values["ROM_SM"]                                 # Bit pattern for Flash/SRAM activation during DCK/ROM access. Default = 0x0A, or 1010 meaning both assigned to Flash
+            self.LOG_LEVEL = init_values["LOG_LEVEL"]                           # Log level: 0 info, 1 warning, 2 errors, 3 critical. Default = 1 
+            self.VERBOSE = init_values["VERBOSE"]                               # Verbosity of status messages. Default = False, no verbosity. 
 
-        self.bank_sm = (self.DCK_SLOT * 16) + self.ROM_SLOT                     # bit pattern to store slot of DCK/ROM. 4 bits each. Default 0001 0000
+        except:                                                                 # if fail, assume hard-wired values
+            
+            self.DCK_SLOT = 0
+            self.ROM_SLOT = 1
+            self.ROM_SM = 10
+            self.LOG_LEVEL = 2
+            self.VERBOSE = False
+            
+            err_msg = "ERROR: Failed to load configuration values; using default hard-wired values"
+            err_st = 2
+            
+        self.bank_sm = (self.DCK_SLOT * 16) + self.ROM_SLOT                    # bit pattern to store slot of DCK/ROM. 4 bits each. Default 0001 0000
     
 
 def ACTIVATE_MQ():                                                                                # Re-enable TX/RX SM, after a SDCard access
@@ -399,8 +414,9 @@ def LOG(msg, level):                                                            
     global log_entries
     global TSP
     
-    if level < TSP.LOG_LEVEL:
-        return
+    if TSP.LOG_LEVEL:                                                                    # TSP is not initialized at startup, so this check is required
+        if level < TSP.LOG_LEVEL:
+            return
     
     log_entries += "[" + str(time.ticks_us()) + "] "                                    # on Pico W, timestamp can be replaced by local time provided by ntp
     log_entries += msg + "\n"
@@ -611,6 +627,8 @@ def PERFORM_UPDATE():
         
     if update:
         
+        success = True
+        
         led.value(1)
         
         LOG("CRITICAL: UPD found, starting update process.", 3)
@@ -621,19 +639,28 @@ def PERFORM_UPDATE():
         
         for el in upd_init["dirs"]:
             
+            if not success:
+                break
+            
+            try:
+                REMOVE_DIR(el)
+            except:
+                pass
+            
             try:
                 os.mkdir(el)
-            except:
+                
+            except:                
                 LOG("CRITICAL: Unable to create folder " + el + " during Update. Deleting /sd/UPD and aborting.", 3)
                 SAVE_LOG()
                 
-                REMOVE_DIR("/sd/UPD")
-                os.umount("/sd")
-                
-                while True:
-                    BLINK_ERROR()
+                success = False
                 
         for el in upd_init:
+            
+            if not success:
+                break
+        
             if el == "dirs":
                 continue
             
@@ -643,25 +670,31 @@ def PERFORM_UPDATE():
                 LOG("CRITICAL: Unable to copy file " + el + " during Update. Deleting /sd/UPD and aborting.", 3)
                 SAVE_LOG()
                 
-                REMOVE_DIR("/sd/UPD")
-                os.umount("/sd")
+                success = False
 
-                while True:
-                    BLINK_ERROR()
+        if success:
                 
-        LOG("CRITICAL: UPDATE finished successfully. Cleaning up update files.", 3)
-        SAVE_LOG()
-        
-        REMOVE_DIR('/sd/UPD')
-        
-        LOG("CRITICAL: All update files cleaned up. Waiting for shutdown.", 3)
-        SAVE_LOG()
-        
-        os.umount("/sd")
-        
-        while True:
-            led.toggle()
-            utime.sleep(1)
+            LOG("CRITICAL: UPDATE finished successfully. Cleaning up update files.", 3)
+            
+            os.chdir("/sd")
+            REMOVE_DIR('/sd/UPD')
+            
+            LOG("CRITICAL: All update files cleaned up. Waiting for shutdown.", 3)
+            SAVE_LOG()
+            
+            os.umount("/sd")
+            
+            while True:
+                led.toggle()
+                utime.sleep(1)
+        else:        
+            
+            os.chdir("/")
+            REMOVE_DIR("/sd/UPD")
+            os.umount("/sd")
+            
+            while True:
+                BLINK_ERROR()
             
     return
 
@@ -1378,6 +1411,7 @@ def REMOVE_DIR(d):                                                        # Recu
             os.rmdir(d)
         else:  # File
             os.remove(d)
+        
     except:
         LOG("WARNING: could not remove directory " + d, 1)
         
@@ -1707,7 +1741,7 @@ def TS2068_IO():                                                         # Main 
 
     init_values = LOAD_CONFIG()
     TSP = PICO_STATUS(init_values)
-
+    
     try:
         log_len = os.stat("/activity.log")[6]
     except:
