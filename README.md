@@ -6,7 +6,7 @@ This branch is to be used for testing the new (and possibly upcoming) firmware u
 
 # Folders structure:
 
-```UPD```: This folder must be duplicated onto the SD to be read during update. It contains a JSON file with the files and directories to be added. The files include ```tspico_io.py``` itself, the main routine to be modified by the user; ```activity.log``` to store debugging error msgs, ```config.ini``` to store initial configuration values; and a couple ```.TAP``` files used by service routines
+```UPD```: This folder must be duplicated onto the SD to be read during update. The main component is a JSON file with all the new directories to be added, and also the files and its location. The files to be copied are also there; they include ```tspico_io.py``` itself, the main routine to be modified by the user; ```activity.log``` to store debugging error msgs, ```config.ini``` to store initial configuration values; and a couple ```.TAP``` files used by service routines
 
 ```docker```: discussed in the intro. Contents used to generate the firmware; namely a ```Dockerfile``` with definitions for Docker; personalized ```mpconfig.h``` (only the banner is modified); and the aforementioned ```tspico_io.py``` file 
 
