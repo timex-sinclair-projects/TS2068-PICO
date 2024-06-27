@@ -44,7 +44,7 @@ Each is self-explanatory, starting from the first one. Try them whenever you fin
  Check several DCKs and ROMs, see if they work as expected. Some DCKs work in SRAM and not in Flash, other the opposite. Still trying to figure out why.
 
 # New Spectrum ROM is needed
-As a by-product of the previous, a new Spectrum image is needed for compatibility with this version; previous Spectrum version won't work. Look for the previous version on the proper folder, and try upgrading the ROM image on slot 0 of the Flash with the correct version. See if the Spectrum ROMs now LOAD and SAVE properly. 
+As a by-product of the previous, a new Spectrum image is needed for compatibility with this version; previous Spectrum version won't work. Look for the new version on the proper folder, and try upgrading the ROM image on slot 0 of the Flash with the correct version. See if the Spectrum ROMs now LOAD and SAVE properly. 
 
 # New Spectrum compatibility mode
 Some Spectrum ROMs won't work in Spectrum mode with the standard LOAD routine (most noticeably the "White Jaguar" game) so a new, compatible-mode was developed. You'll find how to enable this compatible mode routine in lines 2001-2010 of ```tspico.py``` script. In order to use it, you'll have to also change the import sentence on the ```main.py``` script on the Pico, using Thonny, https://viper-ide.org/ or any IDE you choose 
