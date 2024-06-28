@@ -15,7 +15,7 @@
 # - LOAD now caches all files on internal Flash, and streams each byte (David's optimization)
 # - Fixed LOADing non-existent filename from .TAP
 # - Fixed special characters and trailing spaces in filename SAVE
-# - New SAVE cmds: "tpi:blkrcv [CODE n,m], "tpi:getlog" [CODE n, 0], "tpi:gethelp", "tpi:getinfo", "tpi:verbose", "tpi:append"
+# - New SAVE cmds: "tpi:blkrcv" [CODE n,m], "tpi:getlog" [CODE n, 0], "tpi:gethelp", "tpi:getinfo", "tpi:verbose", "tpi:append"
 # - Incorrect commands now show description of error (if verbose=enabled)
 # - Incorporated some try..except blocks in troublesome, failing parts
 # - Two consecutives LOAD "" with no file mounted is now properly handled
