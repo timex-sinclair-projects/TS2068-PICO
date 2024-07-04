@@ -1,5 +1,14 @@
 # TS2068-PICO Beta-Testing branch
 
+
+# WARNING!!! Remember to INSTALL the jumper on P10 (next to the Flash IC) on your TS-Pico board, or the write to the Flash/SRAM won´t work!
+
+<img src="/P10_location.jpg" alt="Install this jumper" width="800"> 
+
+
+This jumper comes by default open, so the /WR signal doesn´t reach either the Flash or SRAM. It needs to be enabled for the write to those memories is enabled.
+
+
 # Intro
 
 This branch is to be used for testing the new (and possibly upcoming) firmware updates. Files in this branch can be shared between beta testers **WITH THE EXCEPTION** of the files in the ```docker``` folder; specially the ```tspico_io.py``` file. It contains code that is either dangerous/inconvenient to fall into the wrong hands...enough said. The folder in general and the file in particular are only intended to be used to generate the firmware updates
