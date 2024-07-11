@@ -8,9 +8,11 @@
 **ServerApp Class:** The PyQt GUI which contains a TextEdit to display received commands and their summaries, and a Quit button to exit the application.
 
 ### Commands
-DIR: Lists all files in the current directory and sends this list back to the client.
-LOAD: Reads the specified file from the local directory and sends its contents to the client. If the file does not exist, it sends "File not found".
-SAVE: Receives data from the client and saves it to the specified filename. It reads the first 19 bytes as the header, extracts the length of the data from bytes 13 and 14, and then receives and writes the subsequent data to the new file.
+**DIR:** Lists all files in the current directory and sends this list back to the client.
+
+**LOAD:** Reads the specified file from the local directory and sends its contents to the client. If the file does not exist, it sends "File not found".
+
+**SAVE:** Receives data from the client and saves it to the specified filename. It reads the first 19 bytes as the header, extracts the length of the data from bytes 13 and 14, and then receives and writes the subsequent data to the new file.
 
 ### Running PicoServer
 First, install PyQt5:
