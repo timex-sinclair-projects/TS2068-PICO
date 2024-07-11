@@ -1,7 +1,10 @@
 ## How the Program Works
-**ServerThread Class:** Handles the server operations in a separate thread to prevent blocking the GUI. It listens on port 32000 and handles incoming commands.
+**ServerThread Class**: Handles the server operations in a separate thread to prevent blocking the GUI. It listens on port 32000 and handles incoming commands.
+
 **handle_command:** Handles DIR, LOAD, and SAVE commands.
+
 **handle_save:** Handles data frames up to 65535 bytes.
+
 **ServerApp Class:** The PyQt GUI which contains a TextEdit to display received commands and their summaries, and a Quit button to exit the application.
 
 ### Commands
