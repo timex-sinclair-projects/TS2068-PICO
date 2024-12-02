@@ -113,6 +113,20 @@ def TS_IO():
     mov(null, osr)          .side(1)
 
 
+def ABORT_TX(log_level):
+    
+    global dead
+    global busy
+    
+    LOG_ADD("ERROR: LOAD_TS failed!", 2, log_level)
+    dead = True
+    
+    while busy:
+        pass
+    
+    return
+
+
 def BLINK():                                                                                        # An onboard LED-blinking routine. This for an error condition. Interval is fixed
 
     led = Pin(25, Pin.OUT)
@@ -265,7 +279,7 @@ def LOAD_TS(pre, MQ, TSP):                                                      
     
     r = range(totbytes - 1)
     
-    _thread.start_new_thread(WATCHDOG, (3, MQ, TSP.LOG_LEVEL))
+    _thread.start_new_thread(WATCHDOG, (3, MQ, TSP))
     
     if (blk_info[2] == 0x00):                                                                                           # This is to overcome autorun error when LOADing a non-autorun program
         hdr = bytearray(totbytes - 1)
@@ -282,9 +296,11 @@ def LOAD_TS(pre, MQ, TSP):                                                      
     wrt(blk_info[2])
     
     if (blk_info[2] == 0x00):
-        
         for el in hdr:
             wrt(el)
+            if kill:
+                ABORT_TX(TSP.LOG_LEVEL)
+                return MQ, TSP, log_entries
     else:
         
         for i in r:
@@ -292,14 +308,9 @@ def LOAD_TS(pre, MQ, TSP):                                                      
             wrt(el)
             
             if kill:
-                LOG_ADD("ERROR: LOAD_TS failed!", 2, TSP.LOG_LEVEL)
-                dead = True
+                ABORT_TX(TSP.LOG_LEVEL)
                 arch.close()
-                
-                while busy:
-                    pass
-                
-                return
+                return MQ, TSP, log_entries
        
     arch.close()
     
@@ -325,7 +336,7 @@ def LOAD_TS(pre, MQ, TSP):                                                      
     END_MSG(MQ, TSP.VERBOSE, msg, "", 1)
 
     dead = True
-   
+    
     return MQ, TSP, log_entries
 
 
@@ -361,7 +372,7 @@ def LOAD_ZX(MQ, TSP):                                                           
     dead = False
     r = range(totbytes)
     
-    _thread.start_new_thread(WATCHDOG, (3, MQ, TSP.LOG_LEVEL))
+    _thread.start_new_thread(WATCHDOG, (3, MQ, TSP))
    
     wrt = MQ.put
     wrt(0x40)
@@ -373,14 +384,10 @@ def LOAD_ZX(MQ, TSP):                                                           
         wrt(el)
         
         if kill:
-            LOG_ADD("ERROR: LOAD_ZX failed!", 2, TSP.LOG_LEVEL)
-            dead = True
+            ABORT_TX(TSP.LOG_LEVEL)
             arch.close()
             
-            while busy:
-                pass
-            
-            return
+            return MQ, TSP, log_entries
        
     arch.close()
     
@@ -406,7 +413,7 @@ def LOAD_ZX_C(MQ, TSP, buf_size):                                               
     cur_buf = []
     
     if (TSP.offset >= TSP.totlen):
-        return
+        return MQ, TSP, log_entries
     
     size_rd = TSP.totlen - TSP.offset
     
@@ -427,7 +434,7 @@ def LOAD_ZX_C(MQ, TSP, buf_size):                                               
         arch.readinto(rd_bytes)
     except:
         LOG_ADD("ERROR: while reading file in LOAD_ZX_C!", 2, TSP.LOG_LEVEL)
-        return
+        return MQ, TSP, log_entries
         
     arch.close()
     
@@ -493,7 +500,7 @@ def SAVE_TS(MQ, TSP):                                                           
     
     hdr = bytearray(21)
     
-    _thread.start_new_thread(WATCHDOG, (5, MQ, TSP.LOG_LEVEL))
+    _thread.start_new_thread(WATCHDOG, (5, MQ, TSP))
 
     wrt(0x40)
     for i in r1:
@@ -508,7 +515,7 @@ def SAVE_TS(MQ, TSP):                                                           
     if (hdr[i] !=  ant):
         LOG_ADD("ERROR: Bad CRC in SAVE_TS!", 2, TSP.LOG_LEVEL)
         dead = True
-        return
+        return MQ, TSP, log_entries
         
     long = (256*hdr[15]) + hdr[14] + 4
     r2 = range(long)
@@ -525,7 +532,7 @@ def SAVE_TS(MQ, TSP):                                                           
             dead = True
             blk = []
             
-            return
+            return MQ, TSP, log_entries
     
     totbytes = long + len(hdr)
     
@@ -571,8 +578,8 @@ def SAVE_TS(MQ, TSP):                                                           
     with open(filename, mode) as f1:
         f1.write(hdr)
         f1.write(blk)
-        
-    os.chdir("/sd/TAP")    
+    
+    os.chdir(TSP.cur_path)    
         
 #     os.umount("/sd")
 #     MQ = ENA_MQ(MQ)
@@ -605,7 +612,7 @@ def SAVE_ZX(MQ, TSP):                                                           
     
     hdr = bytearray(21)
     
-    _thread.start_new_thread(WATCHDOG, (5, MQ, TSP.LOG_LEVEL))
+    _thread.start_new_thread(WATCHDOG, (5, MQ, TSP))
     
     for i in r1:
         hdr[i] = MQ.get()
@@ -623,7 +630,8 @@ def SAVE_ZX(MQ, TSP):                                                           
             LOG_ADD("ERROR: SAVE_ZX failed! " + str(MQ.tx_fifo()) + " " + str(MQ.rx_fifo()), 2, TSP.LOG_LEVEL)
             dead = True
             blk = []
-            return
+            
+            return MQ, TSP, log_entries
 
     dead = True
     
@@ -669,7 +677,7 @@ def SAVE_ZX(MQ, TSP):                                                           
     return MQ, TSP, log_entries
 
 
-def WATCHDOG(secs, MQ, log_level):                                                                                 # Watchdog that executes on the second thread, 
+def WATCHDOG(secs, MQ, TSP):                                                                                 # Watchdog that executes on the second thread, 
                                                                                                       
     global kill
     global dead
@@ -680,15 +688,18 @@ def WATCHDOG(secs, MQ, log_level):                                              
     kill = False
     busy = True
     
-    LOG_ADD("INFO: Starting watchdog...", 0, log_level)
+    LOG_ADD("INFO: Starting watchdog...", 0, TSP.LOG_LEVEL)
     secs = secs * 1_000_000
     
+    led.value(1)
+    
     t_init = time.ticks_us()
+    
     while (time.ticks_us() - t_init) < secs:
         if dead:
             break
     if not dead:
-        LOG_ADD("ERROR: Abnormal termination. Clearing TX/RX FIFO....", 2, log_level)
+        LOG_ADD("ERROR: Abnormal termination. Clearing TX/RX FIFO....", 2, TSP.LOG_LEVEL)
         while not dead:
             MQ.exec("pull (noblock)")
             MQ.exec("mov (osr, null)")
@@ -703,15 +714,15 @@ def WATCHDOG(secs, MQ, log_level):                                              
             MQ.exec("set (osr, null)")
         MQ.active(0)
         
-        LOG_ADD("INFO: TX/RX FIFO successfully cleared. Operation finished", 0, log_level)
+        LOG_ADD("INFO: TX/RX FIFO successfully cleared. Operation finished", 0, TSP.LOG_LEVEL)
         
         BLINK()
         
         MQ.active(1)
         
-        LOG_ADD("INFO: Ending watchdog. Operation ended normally", 0, log_level)
+        LOG_ADD("INFO: Ending watchdog. Operation ended normally", 0, TSP.LOG_LEVEL)
         
     kill = False
     busy = False
     
-    return
+    led.value(0)
