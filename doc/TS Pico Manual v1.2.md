@@ -3,34 +3,19 @@
 
 *Firmware Version 1.2 - Complete User Guide*
 
----
 
-## Table of Contents
 
-- [General Description and Operation](#general-description-and-operation)
-- [Installing the TS-Pico](#installing-the-ts-pico)
-- [Getting Started: Your First Steps](#getting-started-your-first-steps)
-- [Exploring the TS-Pico Hardware](#exploring-the-ts-pico-hardware)
-- [Understanding the TS-Pico Commands](#understanding-the-ts-pico-commands)
-- [Basic File Operations - Your Daily Toolkit](#basic-file-operations---your-daily-toolkit)
-- [Directory Navigation - Organizing Your Files](#directory-navigation---organizing-your-files)
-- [Working with TAP Files - The Heart of the System](#working-with-tap-files---the-heart-of-the-system)
-- [Working with Cartridge (DCK) Files](#working-with-cartridge-dck-files)
-- [Advanced System Commands](#advanced-system-commands)
-- [Memory and Flash Management](#memory-and-flash-management)
-- [ZX Spectrum Compatibility Mode](#zx-spectrum-compatibility-mode)
-- [Traditional LOAD and SAVE Operations](#traditional-load-and-save-operations)
-- [File and Directory Management Best Practices](#file-and-directory-management-best-practices)
-- [System Information and Diagnostics](#system-information-and-diagnostics)
-- [Troubleshooting Guide](#troubleshooting-guide)
-- [What's Next? Upgrades and Extensions](#whats-next-upgrades-and-extensions)
-- [The TS-Pico Community](#the-ts-pico-community)
-- [Quick Reference Card](#quick-reference-card)
-- [Appendix A: External Commands for Developers](#appendix-a-external-commands-for-developers)
-- [Appendix B: Machine Language Flash Programming](#appendix-b-machine-language-flash-programming)
-- [Appendix C: Technical Specifications](#appendix-c-technical-specifications)
+**Late notes:** 
 
----
+- LOAD "" will be an autorun program that reports a message to the user.
+  - It'll also contain Ryan's menu program, LOAD "menu" will get it.
+- Expanding the command buffer from ~13 characters to 32 characters. Solves the file name length issues in tpi: commands.
+- Changing RM to RD (remove directory).
+- New RM command? (remove file).
+
+
+
+
 
 ## General Description and Operation
 
@@ -83,7 +68,7 @@ The TS-Pico works with an expansion bus adapter that plugs into your TS 2068 fir
    - Line up the key on the expansion bus with the corresponding slot in your TS 2068's connector. This should feel natural and easy - if you're forcing anything, stop and check your alignment.
    - Gently but firmly press the expansion bus into the connector until it's fully seated. You should feel it slide in smoothly and then stop when it's properly connected.
 
-2. **⚠️ CRITICAL: Configure the BUSISO Bypass jumpers** on the expansion bus:
+2. **CRITICAL: Configure the BUSISO Bypass jumpers** on the expansion bus:
    - Locate the BUSISO Bypass jumpers on the right side of the expansion bus adapter
    - **The BUSISO Bypass jumper MUST be disconnected for the slot where you plan to install the TS-Pico**
    - **Recommended approach:** Disconnect ALL BUSISO Bypass jumpers to ensure proper operation regardless of which slot you use
@@ -97,7 +82,7 @@ The TS-Pico works with an expansion bus adapter that plugs into your TS 2068 fir
 
 After installation, when you first power on your TS 2068, you may notice what appears to be a delay or freezing during startup. **This is completely normal behavior.** A special circuit on the board holds the RESET line high for approximately 2-3 seconds, giving the Raspberry Pi Pico enough time to boot up completely. This is why your TS 2068 may appear frozen or unresponsive immediately after power-on—this is the TS-Pico initializing.
 
-After the 2-3 second delay, your computer will restart normally and you should see the familiar three copyright messages, plus a new copyright notice from the TS-Pico.
+After the 2-3 second delay, your computer will restart normally and you should see the familiar two copyright messages, plus a new copyright notice from the TS-Pico.
 
 ### After Installation
 
@@ -107,8 +92,6 @@ Once your TS-Pico is installed in the expansion bus, take a moment to check that
 - Nothing should look forced or crooked
 
 If everything looks good, you're ready to power up and start exploring!
-
----
 
 ## Setting Up Your Micro SD Card
 
@@ -226,7 +209,7 @@ Once your micro SD card is set up, you can start adding TAP files:
 2. **Safely eject** the micro SD card from your computer
 3. **Insert it** back into your TS-Pico
 4. **Use `LOAD "tpi:dir"`** to see your files
-5. **Use `LOAD "filename.tap"`** to mount a specific TAP file
+5. **Use `LOAD "tpi:filename.tap"`** to mount a specific TAP file
 
 ### Troubleshooting Setup Issues
 
@@ -255,8 +238,6 @@ Once you've completed this setup process, your micro SD card is ready for years 
 ---
 
 ## Getting Started: Your First Steps
-
-### The Moment of Truth: First Power-On
 
 Now comes the exciting part - seeing your TS-Pico in action for the first time. But before we jump in, let's set proper expectations so you know what to look for.
 
@@ -347,7 +328,11 @@ This is actually a good thing! It means that even if something goes wrong, your 
 
 Your TS-Pico includes several pushbuttons that provide direct hardware control:
 
-#### TS Reset Button
+#### Pico Reset
+
+This button will reset the TS-Pico itself, equivalent to powering down your computer and turning it back on. We've included it as a "button of last resort" to address potential lockup situations with the TS-Pico. Fortunately, it turns out that you might never use it. Because resetting the TS-Pico has the remote possibility of corrupting data on your micro SD card, we don't recommend using it.
+
+#### TS Reset
 This button is your "emergency restart" for the TS 2068. When pressed, it pulls the RESET line on your computer's Z80 processor, causing a complete restart. You'll see the familiar three copyright messages appear, just as if you had turned the computer off and on again.
 
 **When to use the TS Reset button:**
@@ -355,10 +340,13 @@ This button is your "emergency restart" for the TS 2068. When pressed, it pulls 
 - After installing new software that requires a restart
 - When troubleshooting suggests a clean restart
 
-**Important:** This button restarts your TS 2068, not just the TS-Pico. Any programs in memory will be lost unless you've saved them first.
+**Important:** This button restarts your TS 2068, but not the TS-Pico. Any programs in memory will be lost unless you've saved them first.
 
-#### Pico Reset and NMI Buttons
-At the time this manual was written, these buttons are reserved for future functionality. The TS-Pico firmware doesn't currently use them, but future versions might add features that take advantage of these additional controls.
+#### NMI
+
+The NMI (non-maskable interrupt) button is reserved for future functionality. Your TS 2068, like the Sinclair ZX Spectrum before it, has the vestiges of handler for non-maskable interrupts. Like the ZX Spectrum, the NMI code is flawed and requires a small change to the ROM code to work properly.
+
+Certain accessories for the ZX Spectrum used the NMI button to trigger a game save (or memory dump) routine. Because the TS-Pico gives you a custom TS 2068 ROM in Flash, you can change the NMI routine in the ROM to do whatever you'd like.
 
 ### The SD Card Slot: Your Gateway to Unlimited Storage
 
@@ -400,14 +388,14 @@ LOAD commands are typically used for retrieving information or bringing files in
 **Examples of LOAD commands:**
 - `LOAD "tpi:dir"` - "Show me what files are available"
 - `LOAD "tpi:path"` - "Show me which directory I'm currently in"
-- `LOAD "program.tap"` - "Load this specific program into memory"
+- `LOAD "tpi:program.tap"` - "Load this specific program into memory"
 
 #### SAVE Commands: "Do This" or "Change That"
 SAVE commands are used for actions that change something or perform an operation. When you use a SAVE command with "tpi:", you're usually asking the TS-Pico to change a setting, perform an action, or modify something.
 
 **Examples of SAVE commands:**
 - `SAVE "tpi:cd Games"` - "Change to the Games directory"
-- `SAVE "tpi:close"` - "Close the currently open file"
+- `SAVE "tpi:close"` - "Close the currently open TAP file"
 - `SAVE "tpi:getinfo"` - "Show me detailed system information"
 
 ### Storage Mode Commands: Switching Between Tape and SD Card
@@ -449,6 +437,13 @@ PRINT PEEK 24027
 - **1:** SD card mode (set by `SAVE "tpi:sdcard"`)
 
 This allows your programs to detect which mode the system is in and behave accordingly.
+
+You can also change this variable in your programs, should you wish to switch between SD card and Tape modes, with a simple POKE:
+
+```
+POKE 24027,0
+POKE 24027,1
+```
 
 ### The Comfort of Familiarity
 
@@ -494,20 +489,20 @@ LOAD "tpi:dir"
 Let's break down what you see in a typical directory listing:
 
 ```
-Path: /Games/Adventure
+Path: /games/adventure
 File Name                    Size
-<Action>                     0 b
-<RPG>                        0 b
-001 zork.tap                 48.07 Kb
-002 adventure.tap            32.15 Kb
-003 planetfall.tap           45.23 Kb
+<action>                     0 b
+<rpg>                        0 b
+000 F15.tap                  24.07 Kb
+001 diamond.tap              32.15 Kb
+002 startrek.tap             15.23 Kb
 Press N to stop:
 ```
 
 **What each part means:**
 - **Path:** Shows exactly where you are in your directory structure
 - **Angle brackets `< >`:** Indicate subdirectories (folders)
-- **Numbers (001, 002, etc.):** Index numbers for quick file access
+- **Numbers (000, 001, 002, etc.):** Index numbers for quick file access
 - **File names:** The actual names of your TAP files
 - **Size:** How much space each file takes up
 - **"Press N to stop":** Appears if there are more than 20 items
@@ -527,10 +522,10 @@ LOAD "tpi:path"
 
 This simple command shows you your current location in the directory structure. For example, you might see:
 ```
-Current path: /Games/Adventure/Text-Based
+Current path: /games/adventure/text-based
 ```
 
-This tells you that you're in the "Text-Based" folder, which is inside the "Adventure" folder, which is inside the "Games" folder at the root of your SD card.
+This tells you that you're in the "text-based" folder, which is inside the "adventure" folder, which is inside the "games" folder at the root of your SD card.
 
 ### Quick File Access: The Power of Index Numbers
 
@@ -552,7 +547,7 @@ This command tells the TS-Pico, "Load whatever file is number 001 in the current
 When you use the quick access command or load a file by name, you're "mounting" it. Think of mounting like putting a cassette tape into your tape player - you're getting it ready to use, but you haven't actually loaded any programs yet.
 
 ```
-LOAD "adventure.tap"
+LOAD "tpi:startrek.tap"
 ```
 
 **What mounting accomplishes:**
@@ -573,11 +568,11 @@ LOAD "tpi:tapdir"
 This is like looking at the table of contents of a book or the track listing on an album. You'll see something like:
 
 ```
-File: /sd/TAP/adventure.tap
+File: /sd/TAP/startrek.tap
 Pointer now on block: 02
 Block  Offset   Len  Type    Name
 -----------------------------------
-00     0        19   00     adventure
+00     0        19   00     startrek
 >01    33       8253 FF     /
 02     8309     19   00     map
 03     8351     2048 FF     /
@@ -618,8 +613,8 @@ SAVE "tpi:cd foldername"
 
 **Basic navigation examples:**
 ```
-SAVE "tpi:cd Games"          # Go into the Games folder
-SAVE "tpi:cd Adventure"      # Go into the Adventure subfolder
+SAVE "tpi:cd games"          # Go into the games folder
+SAVE "tpi:cd adventure"      # Go into the adventure subfolder
 SAVE "tpi:cd .."             # Go back up one level
 SAVE "tpi:cd /"              # Go to the root directory
 ```
@@ -634,24 +629,24 @@ Think of directories like a filing cabinet with folders and subfolders:
 **Example directory structure:**
 ```
 / (root)
-├── Games/
-│   ├── Action/
-│   ├── Adventure/
-│   └── Puzzle/
-├── Utilities/
-│   ├── Programming/
-│   └── System/
-└── Personal/
-    └── MyPrograms/
+├── games/
+│   ├── action/
+│   ├── adventure/
+│   └── puzzle/
+├── utilities/
+│   ├── programming/
+│   └── system/
+└── personal/
+    └── myprograms/
 ```
 
 #### Navigation Best Practices
 
 **Start simple:** When you're learning, stick to one or two levels of directories. You can always reorganize later as you become more comfortable.
 
-**Use descriptive names:** Choose folder names that clearly indicate what's inside. "Games" is better than "Stuff" or "Misc."
+**Use descriptive names:** Choose folder names that clearly indicate what's inside. "games" is better than "stuff" or "misc."
 
-**Be consistent:** If you use "Adventure" for one type of game, don't use "Adventures" elsewhere. Consistency makes navigation much easier.
+**Be consistent:** If you use "adventure" for one type of game, don't use "adventures" elsewhere. Consistency makes navigation much easier.
 
 **Plan ahead:** Think about how you'll organize your files before you start creating lots of directories. It's easier to start with good organization than to reorganize later.
 
@@ -660,7 +655,7 @@ Think of directories like a filing cabinet with folders and subfolders:
 Creating new directories is straightforward:
 
 ```
-SAVE "tpi:md NewFolderName"
+SAVE "tpi:md newfolder"
 ```
 
 **Planning your directory structure:**
@@ -675,12 +670,12 @@ Before creating directories, consider:
 - **By source:** Magazine Programs, Downloaded, Personal Projects
 - **By frequency:** Daily Use, Archive, Work in Progress
 
-### RM: Removing Directories
+### RD: Removing Directories
 
 You can remove empty directories with:
 
 ```
-SAVE "tpi:rm foldername"
+SAVE "tpi:rd foldername"
 ```
 
 **Important limitations:**
@@ -692,7 +687,7 @@ SAVE "tpi:rm foldername"
 1. Navigate into the directory you want to remove
 2. Use `LOAD "tpi:dir"` to confirm it's empty
 3. Navigate out with `SAVE "tpi:cd .."`
-4. Remove the directory with `SAVE "tpi:rm foldername"`
+4. Remove the directory with `SAVE "tpi:rd foldername"`
 
 ### Directory Navigation Tips for New Users
 
@@ -725,7 +720,7 @@ Every TAP file goes through a simple lifecycle in the TS-Pico:
 
 #### Method 1: Direct Loading by Name
 ```
-LOAD "filename.tap"
+LOAD "tpi:filename.tap"
 ```
 This is the most straightforward method. If you know the exact name of the TAP file you want, just load it directly. Remember to include the ".tap" extension.
 
@@ -775,7 +770,7 @@ Remember the TAPDIR output we saw earlier? Each program in a TAP file typically 
 
 **Example navigation session:**
 ```
-LOAD "games.tap"           # Mount the TAP file
+LOAD "tpi:games.tap"       # Mount the TAP file
 LOAD "tpi:tapdir"          # See what's inside
 SAVE "tpi:ffw" CODE 4,0    # Skip ahead to block 4
 LOAD ""                    # Load the program at block 4
@@ -893,11 +888,9 @@ When you run `LOAD ""` after mounting a DCK file, you'll see an interactive prog
   - Easier to change or remove
   - No wear concerns
   - Lost when power is turned off
-
 - **Flash memory:** For permanent storage
   - Retains cartridge between power cycles
   - Limited write cycles (though still very high)
-  - Takes longer to program
   - Cannot use slots 0 and 1 (protected)
 
 #### Slot Selection
@@ -947,7 +940,7 @@ Different cartridges require different activation methods after they've been loa
 
 #### Method 1: OUT Command Activation
 ```
-OUT 244, 3
+OUT 244,3
 ```
 Many cartridges require this command to switch the system to cartridge mode and begin execution.
 
@@ -978,10 +971,10 @@ Press the TS Reset button on your TS-Pico. Some cartridges only activate during 
 - Easier to experiment with different cartridges
 - Can be changed frequently without worry
 
-**Use Flash only when:**
+**Use Flash when:**
+
 - You want the cartridge to persist between power cycles
 - You have a cartridge you use regularly and want permanently available
-- You need to free up SRAM for other purposes
 
 ### Managing Multiple Cartridges
 
@@ -1013,7 +1006,7 @@ LOAD ""
 
 #### Problem: Cartridge doesn't start after loading
 **Solutions:**
-1. Try `OUT 244, 3` to activate cartridge mode
+1. Try `OUT 244,3` to activate cartridge mode
 2. Use the `NEW` command to reset the system
 3. Press the TS Reset button for a clean restart
 4. Verify the cartridge was installed in the correct slot
@@ -1161,7 +1154,7 @@ After a successful upgrade, the LED will blink slowly (once per second). If the 
 
 ## Understanding Cartridge Compatibility
 
-Your TS 2068 actually has two different types of connectors, and understanding how they work together with your TS-Pico is important for getting the best experience:
+Your TS 2068 has two "expansion" connectors, and understanding how they work together with your TS-Pico is important for getting the best experience:
 
 #### Expansion Connector (Back of Computer)
 
@@ -1185,11 +1178,9 @@ When you turn on your TS 2068, it goes through an initialization sequence that i
 
 #### How the TS-Pico ROM Works
 
-The TS-Pico includes a modified version of the TS 2068's ROM that contains the same initialization sequence as the original. However, since the Raspberry Pi Pico needs a few seconds to boot up when you first turn on power, the TS-Pico holds your TS 2068 in a RESET state during this time.
+The TS-Pico includes a modified version of the TS 2068's ROM that contains the same initialization sequence as the original. Since the Raspberry Pi Pico needs a few seconds to boot up when you first turn on power, the TS-Pico holds your TS 2068 in a RESET state during this time.
 
-#### The Timing Issue
-
-Here's where the problem occurs: when the TS-Pico releases the RESET and your TS 2068 starts its initialization sequence, if there's a cartridge plugged in, the TS-Pico version of the TS 2068 ROM will hand control to that cartridge. This effectively bypasses the TS-Pico, and you won't be able to use any TS-Pico commands.
+When the TS-Pico releases the RESET and your TS 2068 starts its initialization sequence, if there's a cartridge plugged in, the TS-Pico version of the TS 2068 ROM will hand control to that cartridge. This effectively bypasses the TS-Pico, and you won't be able to use any TS-Pico commands.
 
 ### The Digital Cartridge Solution
 
@@ -1214,8 +1205,8 @@ The TS-Pico provides a comprehensive system for loading and managing cartridge (
 
 **Basic loading process:**
 ```
-LOAD "cartridge.dck"    # Mount the cartridge file
-LOAD ""                 # Run the interactive installation program
+LOAD "tpi:cartridge.dck"    # Mount the cartridge file
+LOAD ""                     # Run the interactive installation program
 ```
 
 The installation program will guide you through:
@@ -1334,15 +1325,12 @@ Your TS-Pico has several different types of memory, each with its own purpose. U
 #### Flash Memory (512KB)
 This is permanent storage that retains its contents even when power is off. Think of it like a hard drive - it's where the TS-Pico stores:
 - The firmware (operating system)
-- Cached TAP files for faster access
-- System configuration data
-- User data that needs to persist between sessions
+- Other ROM images and cartridges
 
 #### SRAM (512KB)
-This is high-speed temporary storage that's available to you. Unlike Flash memory, SRAM loses its contents when power is turned off, but it's much faster to access. The TS-Pico uses SRAM for:
-- Temporary file operations
-- Fast caching of frequently accessed data
-- Buffer space for large operations
+This is high-speed temporary storage that's available to you. Unlike Flash memory, SRAM loses its contents when power is turned off, but it's much faster to access. The TS-Pico uses SRAM for storing temporary cartridge or ROM images.
+
+Using the TS 2068's bank memory switching system, you can use the SRAM to store program routines, data or other information. How that's done is beyond the scope of this manual: check the Timex/Sinclair 2068 Technical Manual and other resources on timexsinclair.com for more information.
 
 #### SD Card Storage
 This is your unlimited external storage. While not as fast as the internal memory, SD cards can hold thousands of TAP files and provide easy file transfer between your TS-Pico and modern computers.
@@ -1363,32 +1351,9 @@ The TS-Pico Flash memory is organized into configurable slots that can contain d
 |12 | DCK | 1100 | 060000h-06FFFFh | Crazy Bugs (AROS) |
 |14 | DCK | 1110 | 070000h-07FFFFh | Casino (AROS) |
 
-#### Advanced ROM Configuration Commands
-
-For expert users who understand memory management, the TS-Pico provides low-level ROM configuration commands:
-
-**ROM.put(value)** - Configure ROM access mode
-**BANK.put(value)** - Configure bank and DCK selection
-
-**Example configurations:**
-
-Default configuration with Spectrum cartridge and TS-2068 ROM:
-```
-ROM.put(10)    # binary 1010, Flash access for both DCK and ROM
-BANK.put(195)  # 192 for DCK (Spectrum Emulator DCK) + 03 (Gus ROM)
-```
-
-Using Spectrum DCK as ROM with Diagnostics cartridge as DCK:
-```
-ROM.put(10)    # binary 1010, Flash access for both DCK and ROM
-BANK.put(32)   # 32 for DCK (Diagnostics cart DCK) + 00 (Spectrum ROM)
-```
-
-**Important:** Some images can be used either as ROM or DCK. Store these in even slots for maximum flexibility.
-
 ### Advanced Memory Commands
 
-**⚠️ Warning:** The commands in this section are for advanced users who understand memory management. Incorrect use can cause system instability or data loss. If you're new to the TS-Pico, stick to the basic commands until you're more comfortable with the system.
+**Warning:** The commands in this section are for advanced users who understand memory management. Incorrect use can cause system instability or data loss. If you're new to the TS-Pico, stick to the basic commands until you're more comfortable with the system.
 
 #### Configuring Boot Memory
 ```
@@ -1424,7 +1389,7 @@ This command configures which memory slot contains cartridge images (DCK files).
 SAVE "tpi:blkrcv" CODE length,offset
 ```
 
-This low-level command receives data blocks and writes them to memory. It's primarily used internally by the system but can also be used for:
+This low-level command sends data blocks to the TS-Pico. It's primarily used internally by the system but can also be used for:
 - Advanced file operations
 - Custom data transfer operations
 - Development and testing
@@ -1471,7 +1436,7 @@ To switch to Spectrum mode, follow these steps carefully:
 3. **Activate the Spectrum ROM:**
 
    ```
-   OUT 244, 3
+   OUT 244,3
    ```
 
 After these steps, your TS 2068 will be running in ZX Spectrum mode with the TC2048 ROM active.
@@ -1493,13 +1458,13 @@ Before entering Spectrum mode, mount your TAP files using the TPI command. Once 
 To return to normal TS 2068 operation from ZX Spectrum mode:
 
 ```
-OUT 10, 100
+OUT 10,100
 ```
 
 Then switch back to TS 2068 ROM:
 
 ```
-OUT 244, 0
+OUT 244,0
 ```
 
 If the system behaves unexpectedly after these commands, use the TS Reset function to restore normal operation.
@@ -1571,7 +1536,7 @@ VERIFY "program_name"
 
 **Example verification workflow:**
 ```
-LOAD "game.tap"              # Mount the TAP file
+LOAD "tpi:game.tap"          # Mount the TAP file
 LOAD "adventure"             # Load the adventure program
 RUN                          # Play the game, make progress
 VERIFY "adventure"           # Verify the original is still on tape
@@ -1607,10 +1572,10 @@ MERGE "program_name"
 
 **Example MERGE workflow:**
 ```
-LOAD "utilities.tap"         # Mount utility collection
+LOAD "tpi:utilities.tap"     # Mount utility collection
 LOAD "graphics"              # Load graphics routines (lines 8000-8999)
-SAVE "tpi:close"            # Close utilities TAP
-LOAD "myproject.tap"         # Mount your project
+SAVE "tpi:close"             # Close utilities TAP
+LOAD "tpi:myproject.tap"     # Mount your project
 MERGE "main"                 # Merge main program (lines 1000-7999)
 # Now you have both graphics utilities and main program in memory
 LIST                         # Check the combined program
@@ -1783,7 +1748,7 @@ Proper file naming and organization prevents problems and ensures your TS-Pico c
 
 **Never use these characters in filenames:**
 - **Forward slash (/)** - Reserved for directory separators
-- **Backslash (\)** - Can cause confusion across systems
+- **Backslash (\\\)** - Can cause confusion across systems
 - **Colon (:)** - Reserved for TS-Pico commands (tpi:)
 - **Asterisk (*)** - Wildcard character, causes parsing issues
 - **Question mark (?)** - Wildcard character
@@ -2214,37 +2179,6 @@ Verbose mode provides detailed feedback about what the TS-Pico is doing behind t
 - When you want cleaner, simpler output
 - When running routine operations
 
-### Preventive Maintenance
-
-#### Regular Health Checks
-
-**Weekly monitoring:**
-1. Run `SAVE "tpi:getinfo"` to check system status
-2. Review memory usage - if Flash or SRAM usage is consistently above 80%, consider cleanup
-3. Check SD card space - ensure you have adequate free space
-
-**Monthly monitoring:**
-1. Review system logs for any recurring warnings or errors
-2. Check for firmware updates
-3. Verify that your backup procedures are working correctly
-
-#### Performance Optimization
-
-**Memory management:**
-- If Flash memory usage is high, consider removing unused cached files
-- If SRAM usage is high, restart the system periodically to clear temporary data
-- Monitor for memory leaks in the activity log
-
-**Micro SD card optimization:**
-- Keep at least 10% of micro SD card space free for optimal performance
-- Organize files into directories to improve access times
-- Remove duplicate or corrupted files
-
-**System optimization:**
-- Use `SAVE "tpi:close"` to properly close files and free resources
-- Restart the system periodically to clear temporary data
-- Keep your firmware updated to the latest version
-
 ### When to Seek Help
 
 #### Warning Signs
@@ -2292,7 +2226,6 @@ Every TS-Pico user encounters issues from time to time. This is normal and expec
 **First steps:**
 1. **Check the LED:** Is the LED on the Raspberry Pi Pico blinking normally?
 2. **Test basic connectivity:** Try `LOAD "tpi:dir"` to see if the TS-Pico responds at all
-3. **Check your typing:** TS-Pico commands are case-sensitive and must be typed exactly
 4. **Check storage mode:** Use `PRINT PEEK 24027` to see if you're in the right mode
 
 **If the LED isn't blinking:**
@@ -2357,33 +2290,6 @@ Every TS-Pico user encounters issues from time to time. This is normal and expec
 3. **Verify TS 2040 connection:** Ensure your printer is properly connected
 4. **Remember the limitation:** These commands only work in tape mode
 
-### Memory and Performance Issues
-
-#### System Runs Slowly
-
-**Problem:** File operations take much longer than expected, or the system seems sluggish.
-
-**Performance diagnosis:**
-1. **Check memory usage:** Use `SAVE "tpi:getinfo"` to see memory utilization
-2. **Review the activity log:** Look for warning messages about performance
-3. **Check SD card space:** Ensure adequate free space on the SD card
-4. **Restart the system:** Sometimes a fresh start resolves performance issues
-
-**Common causes:**
-- **High memory usage:** Too many files cached in Flash memory
-- **SD card full:** Insufficient free space affects performance
-- **Fragmented SD card:** The SD card may need defragmentation
-
-#### Out of Memory Errors
-
-**Problem:** You get errors about insufficient memory or the system refuses to load files.
-
-**Memory management:**
-1. **Check current usage:** Use `SAVE "tpi:getinfo"` to see how much memory is used
-2. **Close unused files:** Use `SAVE "tpi:close"` to free resources
-3. **Restart the system:** A fresh start clears temporary memory usage
-4. **Remove cached files:** If Flash memory is full, some cached files may need to be cleared
-
 ### Hardware-Related Issues
 
 #### LED Behavior Problems
@@ -2399,71 +2305,6 @@ Every TS-Pico user encounters issues from time to time. This is normal and expec
 - **Solid LED:** Use TS Reset button or power cycle
 - **Fast blinking:** Check activity log for error details
 - **No response:** Try TS Reset, then power cycle if needed
-
-#### Connection Problems
-
-**Problem:** The TS-Pico seems to work intermittently or loses connection.
-
-**Connection troubleshooting:**
-1. **Check physical connections:** Ensure the TS-Pico is firmly seated in the expansion bus
-2. **Clean the connectors:** Use a dry cloth to clean the edge connector contacts
-3. **Check for interference:** Remove other peripherals temporarily
-4. **Test different positions:** Try different slots on the expansion bus
-
-### Storage Mode Issues
-
-#### Wrong Storage Mode
-
-**Problem:** Commands don't work or printer functions are unavailable.
-
-**Check current mode:**
-```
-PRINT PEEK 24027
-```
-- **0:** Tape mode (LPRINT/LLIST/COPY available, TS-Pico commands disabled)
-- **1:** SD card mode (TS-Pico commands available, printer commands disabled)
-
-**Switch modes as needed:**
-```
-SAVE "tpi:tape"      # Switch to tape mode for printer
-SAVE "tpi:sdcard"    # Switch to SD card mode for TS-Pico
-```
-
-### Advanced Troubleshooting
-
-#### System Recovery Procedures
-
-**When normal troubleshooting doesn't work:**
-
-**Level 1 - Soft Reset:**
-1. Use `SAVE "tpi:close"` to close all files
-2. Try `LOAD "tpi:dir"` to test basic functionality
-3. If responsive, continue normal operation
-
-**Level 2 - TS Reset:**
-1. Press the TS Reset button
-2. Wait for the copyright messages to appear
-3. Test basic TS-Pico functionality with `LOAD "tpi:dir"`
-
-**Level 3 - Power Cycle:**
-1. Turn off the TS 2068 completely
-2. Wait 10 seconds
-3. Turn the TS 2068 back on
-4. Test TS-Pico functionality
-
-**Level 4 - Hardware Check:**
-1. Power down the TS 2068
-2. Remove and reseat the TS-Pico in the expansion bus
-3. Check all physical connections
-4. Power up and test
-
-#### Data Recovery
-
-**If you suspect file corruption:**
-1. **Don't panic:** Most file corruption is recoverable
-2. **Copy files to a computer:** Use an SD card reader to backup files
-3. **Check files on computer:** Many corrupted TAP files can be repaired
-4. **Try different SD card:** Rule out SD card hardware problems
 
 ### When to Seek Community Help
 
@@ -2488,7 +2329,6 @@ SAVE "tpi:sdcard"    # Switch to SD card mode for TS-Pico
 **Community resources:**
 - GitHub repository: Issues and discussions
 - User forums: Shared experiences and solutions
-- Documentation: Always check for updated manuals
 - Community chat: Real-time help from other users
 
 **When posting for help:**
@@ -2561,22 +2401,6 @@ The TS-Pico was designed with expansion in mind. The development team has made t
 - **3D printable cases:** Protection and customization options
 - **Extension interfaces:** Adding your own hardware
 
-#### Community Hardware Projects
-
-The TS-Pico community is actively developing extensions and enhancements:
-
-**Current projects:**
-- **Enhanced cases:** Better protection and easier access
-- **Extended memory modules:** Even more storage capacity
-- **Additional interfaces:** Connecting modern peripherals
-- **Development tools:** Hardware for firmware development
-
-**Future possibilities:**
-- **Networking capabilities:** Connect your TS 2068 to the internet
-- **Modern storage interfaces:** USB drives, external hard drives
-- **Audio enhancements:** Improved sound capabilities
-- **Video upgrades:** Enhanced graphics options
-
 ### Software Development and Customization
 
 #### You Can Do Your Own Thing
@@ -2623,30 +2447,6 @@ The TS-Pico is built on open-source principles. This means you're not limited to
 - Creating modern programming environments
 - Building automated testing systems
 
-### Community Contributions
-
-#### Open Source Philosophy
-
-The TS-Pico project embraces open-source development principles:
-- **Transparency:** All design decisions are made openly
-- **Collaboration:** Community input shapes development priorities
-- **Sharing:** Improvements benefit everyone
-- **Education:** Learning and teaching are core values
-
-#### How You Can Contribute
-
-**Even if you're not a programmer:**
-- **Testing:** Try new features and report issues
-- **Documentation:** Help improve manuals and guides
-- **Support:** Help other users in forums and chat
-- **Feedback:** Share your experiences and suggestions
-
-**If you have technical skills:**
-- **Bug reports:** Detailed problem reports help fix issues
-- **Feature requests:** Suggest improvements and new capabilities
-- **Code contributions:** Submit improvements and new features
-- **Hardware designs:** Share custom modifications and extensions
-
 ## Quick Reference Card
 
 ### Essential Commands for Daily Use
@@ -2671,7 +2471,7 @@ PRINT PEEK 24027                 # Check TPMODE (0=tape, 1=SD card)
 
 #### TAP File Navigation
 ```
-LOAD "filename.tap"              # Mount a TAP file
+LOAD "tpi:filename.tap"          # Mount a TAP file
 LOAD "tpi:tapdir"                # Show contents of mounted TAP file
 SAVE "tpi:ffw"                   # Fast forward one block
 SAVE "tpi:rew"                   # Rewind one block
@@ -2715,7 +2515,7 @@ SAVE "tpi:upgrade"               # Upgrade firmware (CAUTION!)
 
 #### Cartridge (DCK) File Management
 ```
-LOAD "filename.dck"              # Mount cartridge file
+LOAD "tpi:filename.dck"          # Mount cartridge file
 LOAD ""                          # Run installation program
 SAVE "tpi:memdock" CODE mem,slot # Activate cartridge manually
 OUT 244, 3                       # Activate cartridge mode
@@ -2774,10 +2574,10 @@ Standard TS 2068 Memory Map with TS-Pico Integration:
 
 ### Error Code Reference
 
-| Code | Type | Meaning | Solution |
-|------|------|---------|----------|
-| 0 | Success | Operation completed normally | None needed |
-| J | TS 2068 | Invalid I/O device | Check storage mode |
+| Code | Type | Meaning |
+|------|------|---------|
+| 0 | Success | Operation completed normally |
+| J | TS 2068 | Invalid I/O device |
 
 ### Memory Management Quick Reference
 
@@ -3508,8 +3308,6 @@ The TS-Pico supports multiple ROM images in different Flash slots:
 ### Compatibility Information
 
 #### TS 2068 Compatibility
-- **ROM Versions:** Compatible with all known TS 2068 ROM versions
-- **Memory Configurations:** Works with 48KB and expanded memory systems
 - **Peripheral Compatibility:** Compatible with most TS 2068 peripherals
 - **Cartridge Compatibility:** Digital cartridge support for most cartridge types
 
@@ -3521,23 +3319,9 @@ The TS-Pico supports multiple ROM images in different Flash slots:
 
 #### File Format Compatibility
 - **TAP Files:** Full support for TS 2068 and ZX Spectrum TAP formats
-- **File Size Limits:** Up to 64MB per TAP file (practical limit)
+- **File Size Limits:** Up to 100kb per TAP file (practical limit)
 - **Directory Structure:** Unlimited subdirectory depth (practical limit: 4 levels)
 - **Filename Length:** 255 characters maximum (recommend 10-20 for compatibility)
-
-### Environmental Specifications
-
-#### Operating Conditions
-- **Temperature:** 0°C to 40°C (32°F to 104°F)
-- **Humidity:** 20% to 80% relative humidity (non-condensing)
-- **Storage Temperature:** -20°C to 60°C (-4°F to 140°F)
-- **Vibration:** Standard desktop computer environment
-
-#### Power Requirements
-- **Source:** TS 2068 expansion bus (+5V, ground)
-- **Current Draw:** 150-300mA typical (varies with SD card activity)
-- **Power Management:** Automatic power-down features
-- **Backup:** No battery backup required (Flash memory retains data)
 
 ### Memory Organization
 
@@ -3557,8 +3341,6 @@ Flash Memory (512KB total):
 ```
 SRAM (512KB total):
 000000h-07FFFFh: User accessible area
-  Lower 256KB: General purpose storage
-  Upper 256KB: Temporary file operations
 ```
 
 #### TS 2068 Memory Integration
@@ -3575,60 +3357,12 @@ Standard TS 2068 + TS-Pico Memory Map:
 5DDCh-FFFFh: User RAM (continues normal layout)
 ```
 
-### Electrical Specifications
-
-#### Signal Levels
-- **Logic High:** 2.4V minimum, 5V maximum
-- **Logic Low:** 0V minimum, 0.8V maximum
-- **Input Impedance:** 10KΩ typical
-- **Output Drive:** 4mA source, 8mA sink
-
-#### Timing Specifications
-- **Access Time:** 200ns maximum for memory access
-- **Setup Time:** 50ns minimum for data setup
-- **Hold Time:** 20ns minimum for data hold
-- **Clock Frequency:** DC to 4MHz (Z80 compatible)
-
-### Regulatory and Safety Information
-
-#### Safety Standards
-- **Design Standards:** IPC-2221 for PCB design
-- **Component Standards:** All components meet or exceed consumer electronics standards
-- **ESD Protection:** Standard ESD protection on all I/O pins
-- **Overcurrent Protection:** Built-in protection circuits
-
-#### Electromagnetic Compatibility
-- **Emissions:** Designed to minimize RF emissions
-- **Immunity:** Standard computer peripheral immunity levels
-- **Shielding:** Optional shielding available for sensitive environments
-
 ### Firmware Update Information
-
-#### Update Mechanism
-- **Method:** USB connection to Raspberry Pi Pico
-- **Frequency:** Updates released as needed for bug fixes and features
-- **Backup:** Automatic backup of previous firmware version
-- **Recovery:** Built-in recovery mode for failed updates
 
 #### Version History
 - **v1.0:** Initial release
 - **v1.1:** Bug fixes and performance improvements
 - **v1.2:** Current version with enhanced features and ZX Spectrum support
-- **Future:** Regular updates planned for continued improvement
-
-### Support and Warranty Information
-
-#### Technical Support
-- **Documentation:** Complete manual and quick reference
-- **Community Support:** Active user community and forums
-- **Developer Support:** Technical documentation for developers
-- **Update Support:** Ongoing firmware updates and improvements
-
-#### Warranty Coverage
-- **Hardware:** Limited warranty against manufacturing defects
-- **Software:** Ongoing support and updates
-- **Community:** Open-source project with community contributions
-- **Repair:** Community-based repair and modification support
 
 ---
 
@@ -3671,48 +3405,6 @@ The TS-Pico isn't just a product - it's a community of enthusiasts, developers, 
 - **Create accessories:** Develop cases, adapters, and extensions
 - **Test compatibility:** Help ensure the TS-Pico works with various configurations
 - **Document modifications:** Share your hardware modifications with others
-
-### Community Projects
-
-#### Current Initiatives
-- **Software Library:** Building a comprehensive collection of TAP files
-- **Documentation Translation:** Making guides available in multiple languages
-- **Hardware Extensions:** Developing additional capabilities and accessories
-- **Educational Content:** Creating learning materials for new users
-
-#### Future Possibilities
-- **Networking Features:** Connecting TS 2068s to modern networks
-- **Cloud Integration:** Backup and synchronization with cloud services
-- **Mobile Apps:** Companion apps for managing your TS-Pico
-- **Virtual Reality:** VR interfaces for the ultimate retro computing experience
-
-### Contributing Guidelines
-
-#### Code Contributions
-- **Follow coding standards:** Maintain consistent code quality
-- **Test thoroughly:** Ensure your contributions work reliably
-- **Document changes:** Provide clear documentation for new features
-- **Respect licenses:** Follow open-source licensing requirements
-
-#### Documentation Contributions
-- **Write clearly:** Use simple, clear language
-- **Include examples:** Provide practical examples and use cases
-- **Test instructions:** Verify that instructions actually work
-- **Keep updated:** Maintain documentation as software evolves
-
-### Community Values
-
-#### Open Source Philosophy
-- **Transparency:** All design decisions are made openly
-- **Collaboration:** Community input shapes development priorities
-- **Sharing:** Improvements benefit everyone
-- **Education:** Learning and teaching are core values
-
-#### Respect and Inclusion
-- **Welcome newcomers:** Help new users feel welcome and supported
-- **Respect expertise:** Value contributions from users of all skill levels
-- **Encourage learning:** Support those who want to learn and grow
-- **Celebrate diversity:** Embrace different perspectives and approaches
 
 ### Getting Help and Support
 
