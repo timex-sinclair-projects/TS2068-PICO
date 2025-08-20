@@ -9,11 +9,19 @@
 
 - LOAD "" will be an autorun program that reports a message to the user.
   - It'll also contain Ryan's menu program, LOAD "menu" will get it.
-- Expanding the command buffer from ~13 characters to 32 characters. Solves the file name length issues in tpi: commands.
-- Changing RM to RD (remove directory).
-- New RM command? (remove file).
+- **Maybe:** Expanding the command buffer from ~13 characters to 32 characters. Solves the file name length issues in tpi: commands.
 
 
+
+- **BUG:** When you save a file with an underscore to a TAP file, the underscore is removed
+
+
+
+for upgrade:
+
+SAVE "tpi:rompatch"
+
+LOAD ""
 
 
 
@@ -1865,7 +1873,7 @@ TAP/
 #### Directory Naming Standards
 
 **Top-level directories:**
-- Keep names short and descriptive
+- Keep names short and descriptive, no more than 11 characters
 - Use lowercase for consistency
 - Avoid spaces if possible
 
